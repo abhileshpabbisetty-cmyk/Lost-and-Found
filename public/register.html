@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create an account | Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233f45d8'/><text x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>LF</text></svg>" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true">LF</span>
+          <span>Campus Lost &amp; Found<small>Sai University</small></span>
+        </a>
+        <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav">Menu</button>
+        <nav class="nav" id="primaryNav" aria-label="Primary">
+          <a class="nav-link" href="/index.html" data-nav="home">Home</a>
+          <a class="nav-link" href="/browse.html" data-nav="browse">Browse items</a>
+          <a class="nav-link" href="/report.html" data-nav="report">Report an item</a>
+          <a class="nav-link" href="/dashboard.html" data-nav="dashboard">Dashboard</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <span id="authArea" class="auth-area"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <div class="container">
+        <div class="auth-wrap">
+          <div class="auth-card">
+            <h1>Create your account</h1>
+            <p class="sub">It takes a few seconds and lets you post and claim items.</p>
+
+            <div class="alert alert-error" id="formError" role="alert" hidden></div>
+
+            <form class="form" id="registerForm" novalidate>
+              <div class="field">
+                <label for="name">Full name</label>
+                <input class="input" id="name" name="name" type="text" required minlength="2" maxlength="60" autocomplete="name" placeholder="e.g. Abhilesh Pabbisetty" />
+                <p class="error" id="error-name"></p>
+              </div>
+
+              <div class="field">
+                <label for="email">Email address</label>
+                <input class="input" id="email" name="email" type="email" required autocomplete="email" placeholder="you@saiuniversity.edu" />
+                <p class="hint">Use your university email where possible.</p>
+                <p class="error" id="error-email"></p>
+              </div>
+
+              <div class="field">
+                <label for="password">Password</label>
+                <input class="input" id="password" name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" />
+                <p class="hint">Minimum 8 characters. Use a mix of letters, numbers and symbols.</p>
+                <p class="error" id="error-password"></p>
+              </div>
+
+              <div class="field">
+                <label for="confirmPassword">Confirm password</label>
+                <input class="input" id="confirmPassword" name="confirmPassword" type="password" required autocomplete="new-password" placeholder="Re-enter your password" />
+                <p class="error" id="error-confirmPassword"></p>
+              </div>
+
+              <button class="btn btn-block" type="submit" id="submitBtn">Create account</button>
+            </form>
+
+            <p class="auth-alt">Already registered? <a href="/login.html">Log in instead</a></p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="mb-0">&copy; <span id="year"></span> Campus Lost &amp; Found Portal &middot; Sai University, School of Computing and Data Science</p>
+        <div class="footer-links">
+          <a href="/index.html">Home</a>
+          <a href="/browse.html">Browse</a>
+          <a href="/report.html">Report an item</a>
+          <a href="/api/health">API health</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast-host" id="toastHost" aria-live="polite"></div>
+    <script type="module" src="/js/pages/register.js"></script>
+  </body>
+</html>

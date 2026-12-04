@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Campus Lost and Found Portal for Sai University. Report lost items, post found items, search listings and recover your belongings." />
+  <title>Campus Lost &amp; Found Portal | Sai University</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233f45d8'/><text x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>LF</text></svg>" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true">LF</span>
+          <span>Campus Lost &amp; Found<small>Sai University</small></span>
+        </a>
+        <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav">Menu</button>
+        <nav class="nav" id="primaryNav" aria-label="Primary">
+          <a class="nav-link" href="/index.html" data-nav="home">Home</a>
+          <a class="nav-link" href="/browse.html" data-nav="browse">Browse items</a>
+          <a class="nav-link" href="/report.html" data-nav="report">Report an item</a>
+          <a class="nav-link" href="/dashboard.html" data-nav="dashboard">Dashboard</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <span id="authArea" class="auth-area"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <div class="container">
+        <section class="hero" aria-labelledby="hero-title">
+          <span class="eyebrow">Sai University &middot; Campus community</span>
+          <h1 id="hero-title">Lost something on campus? Let's get it back to you.</h1>
+          <p class="lead">
+            Search what others have found, report an item you have lost, or hand in something you picked up.
+            Every listing is posted by a verified member of the campus community.
+          </p>
+
+          <form class="searchbar" id="heroSearch" action="/browse.html" method="get" role="search">
+            <label class="visually-hidden" for="heroKeyword">Search items</label>
+            <input class="input" type="search" id="heroKeyword" name="q" placeholder="Search by item name, brand or description..." />
+            <label class="visually-hidden" for="heroCategory">Category</label>
+            <select class="select" id="heroCategory" name="category">
+              <option value="">All categories</option>
+            </select>
+            <label class="visually-hidden" for="heroType">Listing type</label>
+            <select class="select" id="heroType" name="type">
+              <option value="">Lost &amp; found</option>
+              <option value="lost">Lost items</option>
+              <option value="found">Found items</option>
+            </select>
+            <button class="btn" type="submit">Search</button>
+          </form>
+        </section>
+
+        <section class="stats" aria-label="Portal statistics">
+          <div class="stat">
+            <div class="value" id="statTotal">&mdash;</div>
+            <div class="label">Total listings</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="statLost">&mdash;</div>
+            <div class="label">Lost items</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="statFound">&mdash;</div>
+            <div class="label">Found items</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="statReturned">&mdash;</div>
+            <div class="label">Returned</div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="recent-title">
+          <div class="section-head">
+            <div>
+              <h2 id="recent-title">Recently reported</h2>
+              <p>The newest lost and found listings from across the campus.</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="/browse.html">View all listings</a>
+          </div>
+          <div class="item-grid" id="recentGrid" aria-live="polite" aria-busy="true"></div>
+        </section>
+
+        <section class="section" aria-labelledby="how-title">
+          <div class="section-head">
+            <div>
+              <h2 id="how-title">How it works</h2>
+              <p>Three steps from "it's gone" to "got it back".</p>
+            </div>
+          </div>
+          <div class="steps">
+            <article class="step">
+              <div class="num" aria-hidden="true">1</div>
+              <h3>Report the item</h3>
+              <p class="text-muted mb-0">Sign in and describe what you lost or found &mdash; category, campus location, date and an optional photo.</p>
+            </article>
+            <article class="step">
+              <div class="num" aria-hidden="true">2</div>
+              <h3>Search and match</h3>
+              <p class="text-muted mb-0">Filter by keyword, category, building or listing type to find a match in seconds.</p>
+            </article>
+            <article class="step">
+              <div class="num" aria-hidden="true">3</div>
+              <h3>Claim and collect</h3>
+              <p class="text-muted mb-0">Raise a claim on the item you believe is yours, and arrange the handover with the person who posted it.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="card card-pad text-center" aria-labelledby="cta-title">
+          <h2 id="cta-title" class="mb-0">Found something that isn't yours?</h2>
+          <p class="text-muted mt-1">Post it in under a minute &mdash; you might make someone's week.</p>
+          <a class="btn" href="/report.html">Report a found item</a>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="mb-0">&copy; <span id="year"></span> Campus Lost &amp; Found Portal &middot; Sai University, School of Computing and Data Science</p>
+        <div class="footer-links">
+          <a href="/index.html">Home</a>
+          <a href="/browse.html">Browse</a>
+          <a href="/report.html">Report an item</a>
+          <a href="/api/health">API health</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast-host" id="toastHost" aria-live="polite"></div>
+    <script type="module" src="/js/pages/home.js"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+package-lock.json.bak
+
+# environment
+.env
+.env.local
+.env.*.local
+
+# uploaded user images (keep the folder, ignore the files)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# build / temp
+dist/
+tmp/
+coverage/

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Browse and filter every lost and found listing on campus." />
+  <title>Browse listings | Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233f45d8'/><text x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>LF</text></svg>" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true">LF</span>
+          <span>Campus Lost &amp; Found<small>Sai University</small></span>
+        </a>
+        <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav">Menu</button>
+        <nav class="nav" id="primaryNav" aria-label="Primary">
+          <a class="nav-link" href="/index.html" data-nav="home">Home</a>
+          <a class="nav-link" href="/browse.html" data-nav="browse">Browse items</a>
+          <a class="nav-link" href="/report.html" data-nav="report">Report an item</a>
+          <a class="nav-link" href="/dashboard.html" data-nav="dashboard">Dashboard</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <span id="authArea" class="auth-area"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h1 class="mb-0" id="browse-title">Browse listings</h1>
+            <p>Search every lost and found item reported on campus.</p>
+          </div>
+          <a class="btn" href="/report.html">Report an item</a>
+        </div>
+
+        <div class="browse-layout">
+          <aside class="filters" aria-labelledby="filters-title">
+            <div class="card card-pad">
+              <h2 id="filters-title">Filters</h2>
+              <form class="form" id="filterForm">
+                <div class="field">
+                  <label for="fq">Keyword</label>
+                  <input class="input" type="search" id="fq" name="q" placeholder="e.g. charger, wallet" />
+                </div>
+                <div class="field">
+                  <label for="fType">Listing type</label>
+                  <select class="select" id="fType" name="type">
+                    <option value="">Lost &amp; found</option>
+                    <option value="lost">Lost</option>
+                    <option value="found">Found</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fCategory">Category</label>
+                  <select class="select" id="fCategory" name="category">
+                    <option value="">All categories</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fLocation">Campus location</label>
+                  <select class="select" id="fLocation" name="location">
+                    <option value="">All locations</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fStatus">Status</label>
+                  <select class="select" id="fStatus" name="status">
+                    <option value="">Any status</option>
+                    <option value="open">Open</option>
+                    <option value="claimed">Claimed</option>
+                    <option value="returned">Returned</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fSort">Sort by</label>
+                  <select class="select" id="fSort" name="sort">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="date_desc">Date lost/found (recent)</option>
+                    <option value="date_asc">Date lost/found (earliest)</option>
+                    <option value="title_asc">Item name (A&ndash;Z)</option>
+                  </select>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-block" type="submit">Apply filters</button>
+                  <button class="btn btn-ghost btn-block" type="reset" id="resetFilters">Reset</button>
+                </div>
+              </form>
+            </div>
+          </aside>
+
+          <section aria-labelledby="results-title">
+            <h2 id="results-title" class="visually-hidden">Results</h2>
+            <div class="results-head">
+              <p class="count" id="resultCount" aria-live="polite">Loading listings...</p>
+              <div class="row" id="activeFilters" aria-label="Active filters"></div>
+            </div>
+            <div class="item-grid" id="resultsGrid" aria-busy="true"></div>
+            <nav class="pagination" id="pagination" aria-label="Pagination"></nav>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="mb-0">&copy; <span id="year"></span> Campus Lost &amp; Found Portal &middot; Sai University, School of Computing and Data Science</p>
+        <div class="footer-links">
+          <a href="/index.html">Home</a>
+          <a href="/browse.html">Browse</a>
+          <a href="/report.html">Report an item</a>
+          <a href="/api/health">API health</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast-host" id="toastHost" aria-live="polite"></div>
+    <script type="module" src="/js/pages/browse.js"></script>
+  </body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Report an item | Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233f45d8'/><text x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>LF</text></svg>" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true">LF</span>
+          <span>Campus Lost &amp; Found<small>Sai University</small></span>
+        </a>
+        <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav">Menu</button>
+        <nav class="nav" id="primaryNav" aria-label="Primary">
+          <a class="nav-link" href="/index.html" data-nav="home">Home</a>
+          <a class="nav-link" href="/browse.html" data-nav="browse">Browse items</a>
+          <a class="nav-link" href="/report.html" data-nav="report">Report an item</a>
+          <a class="nav-link" href="/dashboard.html" data-nav="dashboard">Dashboard</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <span id="authArea" class="auth-area"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <div class="container">
+        <div class="auth-wrap" id="authGate" hidden>
+          <div class="card card-pad text-center">
+            <h1 class="mb-0">Sign in to report an item</h1>
+            <p class="text-muted mt-1">Listings are tied to your account so owners can be contacted and claims verified.</p>
+            <a class="btn" href="/login.html?next=/report.html">Log in</a>
+            <a class="btn btn-ghost" href="/register.html?next=/report.html">Create an account</a>
+          </div>
+        </div>
+
+        <div id="reportPanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1 class="mb-0" id="formTitle">Report a lost or found item</h1>
+              <p>Give as much detail as you can &mdash; it makes matching far easier.</p>
+            </div>
+            <a class="btn btn-ghost" href="/dashboard.html">My listings</a>
+          </div>
+
+          <div class="card card-pad">
+            <div class="alert alert-error" id="formError" role="alert" hidden></div>
+
+            <form class="form" id="itemForm" novalidate>
+              <fieldset class="field">
+                <legend class="visually-hidden">Is this a lost or a found item?</legend>
+                <label for="type">Is this item lost or found?</label>
+                <div class="row gap-sm">
+                  <label class="radio-pill">
+                    <input type="radio" name="type" value="lost" checked />
+                    <span>I lost this item</span>
+                  </label>
+                  <label class="radio-pill">
+                    <input type="radio" name="type" value="found" />
+                    <span>I found this item</span>
+                  </label>
+                </div>
+                <p class="error" id="error-type"></p>
+              </fieldset>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="title">Item name <span aria-hidden="true">*</span></label>
+                  <input class="input" id="title" name="title" type="text" required minlength="3" maxlength="100" placeholder="e.g. Black Dell laptop charger" autocomplete="off" />
+                  <p class="hint">Brand, colour and model help a lot.</p>
+                  <p class="error" id="error-title"></p>
+                </div>
+
+                <div class="field">
+                  <label for="category">Category <span aria-hidden="true">*</span></label>
+                  <select class="select" id="category" name="category" required>
+                    <option value="">Select a category</option>
+                  </select>
+                  <p class="error" id="error-category"></p>
+                </div>
+
+                <div class="field">
+                  <label for="location">Campus location <span aria-hidden="true">*</span></label>
+                  <select class="select" id="location" name="location" required>
+                    <option value="">Select a location</option>
+                  </select>
+                  <p class="error" id="error-location"></p>
+                </div>
+
+                <div class="field">
+                  <label for="dateLostOrFound">Date lost or found <span aria-hidden="true">*</span></label>
+                  <input class="input" id="dateLostOrFound" name="dateLostOrFound" type="date" required />
+                  <p class="error" id="error-dateLostOrFound"></p>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="description">Description <span aria-hidden="true">*</span></label>
+                <textarea class="textarea" id="description" name="description" required minlength="10" maxlength="1000" placeholder="Describe the item: colour, brand, distinguishing marks, what it was inside, and where exactly you last saw it."></textarea>
+                <p class="hint"><span id="descCount">0</span> / 1000 characters</p>
+                <p class="error" id="error-description"></p>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="locationDetail">Exact spot (optional)</label>
+                  <input class="input" id="locationDetail" name="locationDetail" type="text" maxlength="120" placeholder="e.g. 2nd floor reading room, table 12" />
+                  <p class="error" id="error-locationDetail"></p>
+                </div>
+
+                <div class="field">
+                  <label for="contactInfo">How should people reach you? (optional)</label>
+                  <input class="input" id="contactInfo" name="contactInfo" type="text" maxlength="120" placeholder="e.g. Submitted to the library front desk" />
+                  <p class="error" id="error-contactInfo"></p>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="image">Photo of the item (optional)</label>
+                <input class="input" id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+                <p class="hint">JPG, PNG, WEBP or GIF up to 2 MB. A clear photo roughly triples the chance of a match.</p>
+                <p class="error" id="error-image"></p>
+                <img id="imagePreview" class="image-preview" alt="Selected image preview" hidden />
+              </div>
+
+              <div class="form-actions">
+                <button class="btn" type="submit" id="submitBtn">Publish listing</button>
+                <button class="btn btn-ghost" type="button" id="cancelBtn">Cancel</button>
+                <span class="text-muted text-sm" id="submitNote" aria-live="polite"></span>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="mb-0">&copy; <span id="year"></span> Campus Lost &amp; Found Portal &middot; Sai University, School of Computing and Data Science</p>
+        <div class="footer-links">
+          <a href="/index.html">Home</a>
+          <a href="/browse.html">Browse</a>
+          <a href="/report.html">Report an item</a>
+          <a href="/api/health">API health</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast-host" id="toastHost" aria-live="polite"></div>
+    <script type="module" src="/js/pages/report.js"></script>
+  </body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My dashboard | Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233f45d8'/><text x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>LF</text></svg>" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true">LF</span>
+          <span>Campus Lost &amp; Found<small>Sai University</small></span>
+        </a>
+        <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav">Menu</button>
+        <nav class="nav" id="primaryNav" aria-label="Primary">
+          <a class="nav-link" href="/index.html" data-nav="home">Home</a>
+          <a class="nav-link" href="/browse.html" data-nav="browse">Browse items</a>
+          <a class="nav-link" href="/report.html" data-nav="report">Report an item</a>
+          <a class="nav-link" href="/dashboard.html" data-nav="dashboard">Dashboard</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <span id="authArea" class="auth-area"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <div class="container">
+        <div class="auth-wrap" id="authGate" hidden>
+          <div class="card card-pad text-center">
+            <h1 class="mb-0">Please log in</h1>
+            <p class="text-muted mt-1">Your dashboard shows your own listings and claims.</p>
+            <a class="btn" href="/login.html?next=/dashboard.html">Log in</a>
+            <a class="btn btn-ghost" href="/register.html?next=/dashboard.html">Create an account</a>
+          </div>
+        </div>
+
+        <div id="dashPanel" hidden>
+          <section class="dash-head">
+            <div class="who">
+              <span class="avatar" id="avatarInitial">?</span>
+              <div>
+                <h1 class="mb-0" id="userName">Loading...</h1>
+                <p class="text-muted mb-0 text-sm" id="userMeta"></p>
+              </div>
+            </div>
+            <div class="row">
+              <a class="btn" href="/report.html">+ New listing</a>
+              <button class="btn btn-ghost" type="button" id="logoutBtn">Log out</button>
+            </div>
+          </section>
+
+          <section class="stats" aria-label="My statistics">
+            <div class="stat">
+              <div class="value" id="myTotal">&mdash;</div>
+              <div class="label">My listings</div>
+            </div>
+            <div class="stat">
+              <div class="value" id="myLost">&mdash;</div>
+              <div class="label">Lost reports</div>
+            </div>
+            <div class="stat">
+              <div class="value" id="myFound">&mdash;</div>
+              <div class="label">Found reports</div>
+            </div>
+            <div class="stat">
+              <div class="value" id="myReturned">&mdash;</div>
+              <div class="label">Returned</div>
+            </div>
+          </section>
+
+          <div class="tabs" role="tablist" aria-label="Dashboard sections">
+            <button role="tab" id="tab-listings" aria-controls="panel-listings" aria-selected="true" type="button">My listings</button>
+            <button role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="false" type="button">Profile</button>
+          </div>
+
+          <section role="tabpanel" id="panel-listings" aria-labelledby="tab-listings">
+            <div class="row-between mb-2">
+              <p class="text-muted mb-0" id="listingsCount"></p>
+            </div>
+            <div class="table-wrap">
+              <table class="data">
+                <caption class="visually-hidden">Your lost and found listings</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Reported</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="listingsBody"></tbody>
+              </table>
+            </div>
+            <div id="listingsEmpty" hidden></div>
+          </section>
+
+          <section role="tabpanel" id="panel-profile" aria-labelledby="tab-profile" hidden>
+            <div class="card card-pad">
+              <h2>Profile details</h2>
+              <div class="alert alert-error" id="profileError" role="alert" hidden></div>
+              <div class="alert alert-success" id="profileSuccess" role="alert" hidden></div>
+              <form class="form" id="profileForm" novalidate>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="pName">Full name</label>
+                    <input class="input" id="pName" name="name" type="text" maxlength="60" />
+                  </div>
+                  <div class="field">
+                    <label for="pDepartment">Department / course</label>
+                    <input class="input" id="pDepartment" name="department" type="text" maxlength="80" placeholder="e.g. B.Tech Computer Science" />
+                  </div>
+                  <div class="field">
+                    <label for="pPhone">Phone</label>
+                    <input class="input" id="pPhone" name="phone" type="tel" maxlength="20" placeholder="e.g. 98765 43210" />
+                  </div>
+                  <div class="field">
+                    <label for="pEmail">Email</label>
+                    <input class="input" id="pEmail" type="email" disabled />
+                    <p class="hint">Email cannot be changed.</p>
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button class="btn" type="submit">Save changes</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="mb-0">&copy; <span id="year"></span> Campus Lost &amp; Found Portal &middot; Sai University, School of Computing and Data Science</p>
+        <div class="footer-links">
+          <a href="/index.html">Home</a>
+          <a href="/browse.html">Browse</a>
+          <a href="/report.html">Report an item</a>
+          <a href="/api/health">API health</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast-host" id="toastHost" aria-live="polite"></div>
+    <script type="module" src="/js/pages/dashboard.js"></script>
+  </body>
+</html>
