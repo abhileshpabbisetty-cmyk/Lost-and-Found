@@ -337,11 +337,9 @@ and cleanup on replace and delete. It needs no database server, so it also runs 
 served, security headers are present, validation returns 400 with field errors, malformed JSON is
 handled, and every protected route returns 401 without a token.
 
-For the manual demonstration, import
-`postman/Campus-Lost-and-Found.postman_collection.json` into Postman, set `baseUrl`, run
-**Login (success)** once to capture the token, then run the collection — 55 requests with assertions, self-contained and re-runnable. The admin
-group needs an admin account: put its email and password in the `adminEmail` and `adminPassword`
-variables.
+For the manual demonstration, follow [`docs/TESTING.md`](docs/TESTING.md): import
+`postman/Campus-Lost-and-Found.postman_collection.json`, set `baseUrl` plus the admin credentials, then
+run the whole collection — 55 requests with assertions, self-contained and re-runnable.
 
 ## 11. AI assistance disclosure
 
