@@ -18,7 +18,7 @@ const getImage = asyncHandler(async (req, res) => {
 
   res.set({
     'Content-Type': row.mime_type,
-    'Content-Length': String(row.byte_size),
+    'Content-Length': String(row.data.length),
     // The id never changes, so the bytes behind it never change either.
     'Cache-Control': 'public, max-age=31536000, immutable',
   });

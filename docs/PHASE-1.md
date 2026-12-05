@@ -27,7 +27,7 @@ register, log in, post a listing, find it again, and manage it.
 **Supporting material**
 
 - 27-request Postman collection with automated assertions.
-- End-to-end API test: 76 checks against an in-memory PostgreSQL, no server required.
+- End-to-end API test: 98 checks against an in-memory PostgreSQL, no server required.
 - Smoke test covering 23 route, validation and security checks.
 - Render blueprint (`render.yaml`) and a step-by-step deployment guide.
 - This document and the project README.

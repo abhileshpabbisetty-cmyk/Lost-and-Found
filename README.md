@@ -82,7 +82,7 @@ campus-lost-and-found/
 │       └── pages/               # one module per page
 ├── scripts/
 │   ├── db-init.js               # applies src/db/schema.sql
-│   ├── api-test.js              # 76 end-to-end API checks against in-memory Postgres
+│   ├── api-test.js              # 98 end-to-end API checks against in-memory Postgres
 │   └── smoke-test.js            # 23 route, validation and security checks
 ├── postman/                     # Postman collection with assertions
 └── docs/
@@ -274,7 +274,9 @@ exposed in the browse page's "Sort by" dropdown.
 - JWT Bearer auth with a 7-day expiry; every protected route re-reads the user from the database, so a deleted or deactivated account is rejected at once.
 - Owner-or-admin authorization on update and delete; the admin role cannot be self-assigned through registration.
 - Rate limiting on `/api/auth/*` (30 requests per 15 minutes per IP).
-- Every SQL statement is parameterised (`$1`, `$2`, …); sort and filter values are whitelisted, so there is no string concatenation of user input anywhere.
+- Every SQL statement is parameterised (`$1`, `$2`, …); sort and filter values are whitelisted with `hasOwnProperty` checks, so neither user input nor the prototype chain can reach an `ORDER BY` clause.
+- Cross-origin requests are refused unless the origin is the app's own or listed in `CORS_ORIGIN`; same-origin requests are always allowed, because browsers send an `Origin` header on every non-GET call.
+- Date-range filters are validated before reaching PostgreSQL, so a malformed `from`/`to` returns 400 rather than a database error.
 - Uploads restricted to JPEG/PNG/WEBP/GIF and capped at 2 MB; the content type is checked on upload, re-checked by a database constraint, and the bytes are stored with a generated id rather than a user-supplied filename.
 - Helmet security headers with an explicit Content-Security-Policy (no inline scripts or styles).
 - Login failures return one generic message, so the endpoint cannot be used to enumerate accounts.
@@ -283,7 +285,7 @@ exposed in the browse page's "Sort by" dropdown.
 ## 10. Testing
 
 ```bash
-npm run test:api   # 76 end-to-end API checks
+npm run test:api   # 98 end-to-end API checks
 npm run smoke      # 23 route, validation and security checks
 ```
 

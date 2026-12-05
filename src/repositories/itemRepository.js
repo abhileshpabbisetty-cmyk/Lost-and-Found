@@ -70,7 +70,10 @@ function buildWhere(filters = {}) {
   };
 
   if (filters.q) {
-    const like = `%${filters.q}%`;
+    // Escape the ILIKE wildcards so a search for "50%" is a literal search
+    // rather than a pattern that matches everything.
+    const escaped = String(filters.q).replace(/([\\%_])/g, '\\$1');
+    const like = `%${escaped}%`;
     const placeholder = bind(like);
     conditions.push(
       `(i.title ilike ${placeholder} or i.description ilike ${placeholder} or i.location_detail ilike ${placeholder})`
@@ -91,7 +94,7 @@ function buildWhere(filters = {}) {
 
 async function list({ filters = {}, sort = 'newest', page = 1, limit = 12 } = {}) {
   const where = buildWhere(filters);
-  const orderBy = SORT_SQL[sort] || SORT_SQL.newest;
+  const orderBy = Object.prototype.hasOwnProperty.call(SORT_SQL, sort) ? SORT_SQL[sort] : SORT_SQL.newest;
 
   const countResult = await db.query(
     `select count(*)::int as total from items i ${where.sql}`,

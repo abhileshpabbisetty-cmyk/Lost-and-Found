@@ -3,7 +3,6 @@
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
-const cors = require('cors');
 const morgan = require('morgan');
 
 const config = require('./config/env');
@@ -33,18 +32,32 @@ app.use(
   })
 );
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Same-origin requests and tools like Postman send no Origin header.
-      if (!origin) return callback(null, true);
-      if (config.corsOrigin.length === 0 || config.corsOrigin.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Not allowed by CORS'));
-    },
-  })
-);
+// CORS, written out by hand so same-origin requests are always allowed.
+// Browsers attach an Origin header to every non-GET request, even same-origin
+// ones, so an allowlist-only check would block the app's own login call.
+const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (!origin) return next();
+
+  const selfOrigin = `${req.protocol}://${req.get('host')}`;
+  const allowed =
+    origin === selfOrigin ||
+    config.corsOrigin.includes(origin) ||
+    (!config.isProduction && LOCAL_ORIGIN_RE.test(origin));
+
+  if (allowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+
+  if (req.method === 'OPTIONS') return res.sendStatus(allowed ? 204 : 403);
+  return next();
+});
 
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));

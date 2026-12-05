@@ -10,6 +10,7 @@ import {
   initials,
   relativeTime,
   statusBadge,
+  statusLabel,
   toast,
   typeBadge,
 } from '../ui.js';
@@ -61,7 +62,7 @@ function renderItem(item) {
           <li><span class="k">Date ${item.type === 'lost' ? 'lost' : 'found'}</span><span class="v">${esc(
             formatDate(item.dateLostOrFound)
           )}</span></li>
-          <li><span class="k">Status</span><span class="v">${esc(item.status)}</span></li>
+          <li><span class="k">Status</span><span class="v">${esc(statusLabel(item.status))}</span></li>
           <li><span class="k">Listed on</span><span class="v">${esc(formatDateTime(item.createdAt))}</span></li>
           ${contact}
         </ul>

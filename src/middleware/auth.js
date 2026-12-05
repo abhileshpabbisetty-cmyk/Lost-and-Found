@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const userRepository = require('../repositories/userRepository');
 const ApiError = require('../utils/ApiError');
+const { isUuid } = require('../utils/validators');
 const asyncHandler = require('../utils/asyncHandler');
 
 function extractToken(req) {
@@ -30,6 +31,11 @@ const protect = asyncHandler(async (req, _res, next) => {
     throw ApiError.unauthorized(message);
   }
 
+  // A token whose subject is not a UUID cannot belong to a user. Without this
+  // check the query would fail with a Postgres cast error and answer 400
+  // instead of the 401 the client expects.
+  if (!isUuid(payload.sub)) throw ApiError.unauthorized('Invalid token');
+
   const row = await userRepository.findById(payload.sub);
   if (!row || !row.is_active) throw ApiError.unauthorized('Account no longer exists');
 
@@ -44,6 +50,7 @@ const optionalAuth = asyncHandler(async (req, _res, next) => {
 
   try {
     const payload = jwt.verify(token, config.jwt.secret);
+    if (!isUuid(payload.sub)) return next();
     const row = await userRepository.findById(payload.sub);
     if (row && row.is_active) req.user = userRepository.mapUser(row);
   } catch (_err) {

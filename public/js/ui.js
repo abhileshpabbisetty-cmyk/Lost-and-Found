@@ -72,6 +72,12 @@ export function typeBadge(type) {
   return `<span class="badge badge-${esc(key)}">${esc(TYPE_LABEL[key] || key)}</span>`;
 }
 
+/** Human-readable label for a status, e.g. "open" -> "Open". */
+export function statusLabel(status) {
+  const key = String(status || '').toLowerCase();
+  return STATUS_LABEL[key] || key;
+}
+
 export function statusBadge(status) {
   const key = String(status || '').toLowerCase();
   return `<span class="badge badge-${esc(key)}">${esc(STATUS_LABEL[key] || key)}</span>`;

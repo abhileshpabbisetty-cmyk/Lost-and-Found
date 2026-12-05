@@ -417,6 +417,100 @@ async function main() {
   check('deleting the listing deletes its image', cascadeCheck.status === 404);
 
   // ---------------------------------------------------------------------
+  // 6c. Edge cases found during the audit
+  // ---------------------------------------------------------------------
+  section('6. Edge cases');
+
+  // A token whose subject is not a UUID must be a 401, not a database error.
+  const jwt = require('jsonwebtoken');
+  const badSubToken = jwt.sign({ sub: 'not-a-uuid' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const badSub = await api('GET', '/api/auth/me', { token: badSubToken });
+  check('token with a non-UUID subject returns 401', badSub.status === 401, `got ${badSub.status}`);
+
+  // Unknown account id inside a valid token.
+  const ghostToken = jwt.sign({ sub: '00000000-0000-4000-8000-000000000000' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const ghost = await api('GET', '/api/auth/me', { token: ghostToken });
+  check('token for a deleted account returns 401', ghost.status === 401, `got ${ghost.status}`);
+
+  // Malformed date filters must be a 400, never a 500.
+  const badFrom = await api('GET', '/api/items?from=not-a-date');
+  check('invalid from date returns 400', badFrom.status === 400, `got ${badFrom.status}`);
+
+  const badTo = await api('GET', '/api/items?to=31-12-2026');
+  check('invalid to date returns 400', badTo.status === 400, `got ${badTo.status}`);
+
+  const dateRange = await api('GET', '/api/items?from=2026-11-10&to=2026-11-20');
+  check(
+    'valid date range filters results',
+    dateRange.status === 200 && dateRange.body.data.items.every((i) => {
+      const d = new Date(i.dateLostOrFound).toISOString().slice(0, 10);
+      return d >= '2026-11-10' && d <= '2026-11-20';
+    })
+  );
+
+  // A '%' in the keyword must be treated literally, not as a wildcard.
+  const percentSearch = await api('GET', '/api/items?q=%25');
+  check('percent sign in a search is literal', percentSearch.body?.data?.items?.length === 0, `got ${percentSearch.body?.data?.items?.length}`);
+
+  // Page size is capped.
+  const bigLimit = await api('GET', '/api/items?limit=999');
+  check('limit above 50 is capped', bigLimit.body?.data?.pagination?.limit === 50);
+
+  const zeroPage = await api('GET', '/api/items?page=0');
+  check('page 0 falls back to page 1', zeroPage.body?.data?.pagination?.page === 1);
+
+  const beyondEnd = await api('GET', '/api/items?page=99');
+  check('page past the end returns an empty list', beyondEnd.body?.data?.items?.length === 0);
+
+  // Profile update validation.
+  const badProfile = await api('PATCH', '/api/auth/me', { token: studentToken, body: { name: 'A' } });
+  check('profile update with a short name returns 400', badProfile.status === 400, `got ${badProfile.status}`);
+
+  const emptyProfile = await api('PATCH', '/api/auth/me', { token: studentToken, body: { role: 'admin' } });
+  check('profile update rejects fields outside the whitelist', emptyProfile.status === 400);
+
+  const meAfter = await api('GET', '/api/auth/me', { token: studentToken });
+  check('role cannot be escalated through the profile endpoint', meAfter.body?.data?.user?.role === 'user');
+
+  // Logout is explicit and idempotent.
+  const logout = await api('POST', '/api/auth/logout');
+  check('POST /api/auth/logout returns 200', logout.status === 200);
+
+  // Public listing still works with a broken token attached (optionalAuth).
+  const optional = await api('GET', '/api/items', { token: 'garbage.token.value' });
+  check('public listing ignores an invalid token', optional.status === 200);
+
+  // CORS: an arbitrary origin must not be allowed in production.
+  const corsRes = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example.com' } });
+  check('cross-origin request without configuration is refused', !corsRes.headers.get('access-control-allow-origin'));
+
+  // A crafted sort value must not reach the SQL builder.
+  for (const evil of ['constructor', '__proto__', 'toString', 'i.created_at; drop table items']) {
+    const res = await api('GET', `/api/items?sort=${encodeURIComponent(evil)}`);
+    check(`sort=${evil} falls back to a safe order`, res.status === 200, `got ${res.status}`);
+  }
+
+  // Same-origin requests must be allowed even with no CORS_ORIGIN configured:
+  // this is exactly what the browser sends when the deployed app calls its own API.
+  const selfOrigin = new URL(base).origin;
+  const sameOrigin = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: selfOrigin },
+    body: JSON.stringify({ email: 'student@test.edu', password: 'Password@123' }),
+  });
+  check('same-origin POST is allowed', sameOrigin.status === 200, `got ${sameOrigin.status}`);
+  check(
+    'same-origin POST gets an access-control-allow-origin header',
+    sameOrigin.headers.get('access-control-allow-origin') === selfOrigin
+  );
+
+  const preflight = await fetch(`${base}/api/items`, {
+    method: 'OPTIONS',
+    headers: { Origin: selfOrigin, 'Access-Control-Request-Method': 'POST' },
+  });
+  check('preflight from the app origin returns 204', preflight.status === 204, `got ${preflight.status}`);
+
+  // ---------------------------------------------------------------------
   // 7. Miscellaneous
   // ---------------------------------------------------------------------
   section('6. Metadata and error handling');

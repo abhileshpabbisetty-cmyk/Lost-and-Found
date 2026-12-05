@@ -36,8 +36,16 @@ function parseFilters(query) {
   if (LOCATIONS.includes(query.location)) filters.location = query.location;
   if (LISTING_TYPES.includes(query.type)) filters.type = query.type;
   if (ITEM_STATUSES.includes(query.status)) filters.status = query.status;
-  if (query.from) filters.from = query.from;
-  if (query.to) filters.to = query.to;
+  // A date range is optional, but if one is supplied it must be a real date.
+  // Passing junk straight to Postgres would surface as a 500.
+  ['from', 'to'].forEach((field) => {
+    if (!query[field]) return;
+    const parsed = new Date(query[field]);
+    if (Number.isNaN(parsed.getTime())) {
+      throw ApiError.badRequest(`Invalid ${field} date, expected YYYY-MM-DD`);
+    }
+    filters[field] = parsed.toISOString().slice(0, 10);
+  });
   return filters;
 }
 
@@ -48,7 +56,11 @@ function parseFilters(query) {
 const listItems = asyncHandler(async (req, res) => {
   const filters = parseFilters(req.query);
   const { page, limit } = parsePagination(req.query);
-  const sort = SORT_OPTIONS[req.query.sort] ? req.query.sort : 'newest';
+  // hasOwnProperty, not a plain lookup: SORT_OPTIONS['constructor'] would be
+  // truthy through the prototype chain and send a function into the SQL.
+  const sort = Object.prototype.hasOwnProperty.call(SORT_OPTIONS, req.query.sort)
+    ? req.query.sort
+    : 'newest';
 
   const { items, total } = await itemRepository.list({ filters, sort, page, limit });
 

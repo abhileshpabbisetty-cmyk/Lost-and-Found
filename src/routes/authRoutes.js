@@ -10,7 +10,7 @@ const router = express.Router();
 // Slows down brute-force attempts on the credential endpoints.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many attempts, please try again in 15 minutes' },
