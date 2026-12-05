@@ -148,6 +148,7 @@ Open <http://localhost:5000>. Check the database link with
 | `TRUST_PROXY_HOPS` | no | Reverse proxies in front of the app; `1` on Render, `0` locally |
 | `APP_TIMEZONE` | no | Timezone for "today" when validating dates, default `Asia/Kolkata` |
 | `MAX_UPLOAD_MB` | no | Maximum image size, default `2` |
+| `BASE_URL` | no | Only read by `npm run test:accounts` to fill the Postman environment |
 
 ## 5. Deploy
 

@@ -6,6 +6,9 @@ node_modules/
 .env.*
 !.env.example
 
+# generated Postman environment (contains real passwords)
+postman/*.generated.postman_environment.json
+
 # logs
 logs/
 *.log

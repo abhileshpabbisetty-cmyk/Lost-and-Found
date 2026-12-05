@@ -19,11 +19,24 @@ it can be run repeatedly without duplicate-email errors.
 The other variables (`token`, `tokenB`, `itemId`, `claimId`, `adminToken`, …) are
 filled in by the requests themselves. Leave them empty.
 
-If you have no admin account yet, create one against the production database:
+### Let the script fill the environment for you
+
+Instead of typing credentials, run this once against the same database the API uses:
 
 ```bash
-ADMIN_EMAIL=admin@saiuniversity.edu ADMIN_PASSWORD='a-long-password' npm run admin:password
+npm run test:accounts
 ```
+
+It creates (or resets) three accounts with freshly generated passwords and writes
+`postman/Campus-Lost-and-Found.generated.postman_environment.json`, with `baseUrl`,
+`adminEmail`, `adminPassword` and both student logins already filled in. Import that
+file, select it in the environment dropdown, and run the collection — nothing to type.
+
+The generated file is git-ignored, so the passwords never enter the repository.
+Point it somewhere else with `BASE_URL=http://localhost:5001 npm run test:accounts`.
+
+To set your own passwords instead, pass them as environment variables:
+`ADMIN_PASSWORD=… STUDENTONE_PASSWORD=… STUDENTTWO_PASSWORD=… npm run test:accounts`.
 
 ## Running it
 
