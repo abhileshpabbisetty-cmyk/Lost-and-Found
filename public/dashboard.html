@@ -74,6 +74,8 @@
 
           <div class="tabs" role="tablist" aria-label="Dashboard sections">
             <button role="tab" id="tab-listings" aria-controls="panel-listings" aria-selected="true" type="button">My listings</button>
+            <button role="tab" id="tab-myclaims" aria-controls="panel-myclaims" aria-selected="false" type="button">My claims</button>
+            <button role="tab" id="tab-received" aria-controls="panel-received" aria-selected="false" type="button">Claims received</button>
             <button role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="false" type="button">Profile</button>
           </div>
 
@@ -98,6 +100,45 @@
               </table>
             </div>
             <div id="listingsEmpty" hidden></div>
+          </section>
+
+          <section role="tabpanel" id="panel-myclaims" aria-labelledby="tab-myclaims" hidden>
+            <p class="text-muted mb-2">Claims you have submitted on items someone else found.</p>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Claims you submitted">
+              <table class="data">
+                <caption class="visually-hidden">Claims you submitted</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Your message</th>
+                    <th scope="col">Submitted</th>
+                  </tr>
+                </thead>
+                <tbody id="myClaimsBody"></tbody>
+              </table>
+            </div>
+            <div id="myClaimsEmpty" hidden></div>
+          </section>
+
+          <section role="tabpanel" id="panel-received" aria-labelledby="tab-received" hidden>
+            <p class="text-muted mb-2">People claiming items you reported as found. Approving one marks the item as claimed.</p>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Claims on your listings">
+              <table class="data">
+                <caption class="visually-hidden">Claims on your listings</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Claimant</th>
+                    <th scope="col">Message</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="receivedBody"></tbody>
+              </table>
+            </div>
+            <div id="receivedEmpty" hidden></div>
           </section>
 
           <section role="tabpanel" id="panel-profile" aria-labelledby="tab-profile" hidden>

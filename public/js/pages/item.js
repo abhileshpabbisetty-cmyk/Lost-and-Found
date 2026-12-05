@@ -1,6 +1,6 @@
 /** Item detail page: full listing, owner card and owner/admin actions. */
 
-import { itemsApi } from '../api.js';
+import { claimsApi, itemsApi } from '../api.js';
 import { currentUser, endSession, initLayout } from '../auth.js';
 import {
   emptyState,
@@ -34,6 +34,13 @@ function renderItem(item) {
   const contact = item.contactInfo
     ? `<li><span class="k">Handover / contact</span><span class="v">${esc(item.contactInfo)}</span></li>`
     : '';
+
+  // A found item can be claimed by anyone except the person who posted it.
+  const canClaim =
+    Boolean(user) &&
+    item.type === 'found' &&
+    owner.id !== user.id &&
+    (item.status === 'open' || item.status === 'claimed');
 
   document.title = `${item.title} | Campus Lost & Found`;
 
@@ -88,12 +95,43 @@ function renderItem(item) {
         </div>
 
         ${
-          canManage
-            ? ''
-            : `<p class="text-muted text-sm mt-3">Claiming an item is handled by the portal admin. Contact the person who posted it using the details above.</p>`
+          canClaim
+            ? `<section class="claim-panel" aria-labelledby="claim-title">
+                 <h2 id="claim-title" class="claim-title">Is this yours?</h2>
+                 <p class="text-muted text-sm">Tell the person who found it something only the owner would know. They review the claim and arrange the handover.</p>
+                 <div class="alert alert-error" id="claimError" role="alert" hidden></div>
+                 <div class="alert alert-success" id="claimSuccess" role="status" hidden></div>
+                 <form class="form" id="claimForm" novalidate>
+                   <div class="field">
+                     <label for="claimMessage">Why is this item yours?</label>
+                     <textarea class="textarea" id="claimMessage" name="message" required minlength="10" maxlength="500"
+                       placeholder="Describe the item, where you lost it, and anything that identifies it as yours."></textarea>
+                     <p class="error" id="error-message"></p>
+                   </div>
+                   <div class="field">
+                     <label for="claimProof">Proof (optional)</label>
+                     <input class="input" id="claimProof" name="proof" maxlength="300" placeholder="e.g. a photo, a receipt, an engraving" />
+                     <p class="error" id="error-proof"></p>
+                   </div>
+                   <div class="form-actions">
+                     <button class="btn" type="submit" id="claimSubmit">Submit claim</button>
+                   </div>
+                 </form>
+               </section>`
+            : ''
+        }
+
+        ${
+          !user && item.type === 'found'
+            ? '<p class="text-muted text-sm mt-3"><a href="/login.html?next=' +
+              encodeURIComponent('/item.html?id=' + item.id) +
+              '">Log in</a> to claim this item.</p>'
+            : ''
         }
       </div>
     </div>`;
+
+  wireClaimForm(item);
 
   const deleteBtn = document.getElementById('deleteBtn');
   if (deleteBtn) {
@@ -114,6 +152,48 @@ function renderItem(item) {
       }
     });
   }
+}
+
+function wireClaimForm(item) {
+  const form = document.getElementById('claimForm');
+  if (!form) return;
+
+  const errorBox = document.getElementById('claimError');
+  const successBox = document.getElementById('claimSuccess');
+  const submit = document.getElementById('claimSubmit');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    errorBox.hidden = true;
+    successBox.hidden = true;
+
+    const message = form.elements.message.value.trim();
+    const proof = form.elements.proof.value.trim();
+
+    if (message.length < 10) {
+      document.getElementById('error-message').textContent = 'Please write at least 10 characters';
+      form.elements.message.focus();
+      return;
+    }
+    document.getElementById('error-message').textContent = '';
+
+    submit.disabled = true;
+    submit.textContent = 'Submitting...';
+
+    try {
+      await claimsApi.create(item.id, { message, proof });
+      form.hidden = true;
+      successBox.textContent = 'Claim submitted. The person who posted this item will review it.';
+      successBox.hidden = false;
+      toast('Claim submitted');
+    } catch (err) {
+      if (err.status === 401) return endSession('Your session ended. Please log in again.');
+      submit.disabled = false;
+      submit.textContent = 'Submit claim';
+      errorBox.textContent = err.message;
+      errorBox.hidden = false;
+    }
+  });
 }
 
 async function boot() {

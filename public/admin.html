@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Admin dashboard | Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233f45d8'/><text x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>LF</text></svg>" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/index.html">
+          <span class="brand-mark" aria-hidden="true">LF</span>
+          <span>Campus Lost &amp; Found<small>Sai University</small></span>
+        </a>
+        <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav">Menu</button>
+        <nav class="nav" id="primaryNav" aria-label="Primary">
+          <a class="nav-link" href="/index.html" data-nav="home">Home</a>
+          <a class="nav-link" href="/browse.html" data-nav="browse">Browse items</a>
+          <a class="nav-link" href="/report.html" data-nav="report">Report an item</a>
+          <a class="nav-link" href="/dashboard.html" data-nav="dashboard">Dashboard</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <span id="authArea" class="auth-area"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <div class="container">
+        <div class="auth-wrap" id="authGate" hidden>
+          <div class="card card-pad text-center">
+            <h1 class="mb-0">Administrator access required</h1>
+            <p class="text-muted mt-1" id="gateMessage">This page is only available to portal administrators.</p>
+            <a class="btn" href="/login.html?next=/admin.html">Log in</a>
+            <a class="btn btn-ghost" href="/index.html">Back to the home page</a>
+          </div>
+        </div>
+
+        <div id="adminPanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1 class="mb-0">Admin dashboard</h1>
+              <p>Moderate listings, review claims and keep an eye on the portal.</p>
+            </div>
+            <button class="btn btn-ghost" type="button" id="refreshBtn">Refresh</button>
+          </div>
+
+          <section class="stats" aria-label="Portal statistics" id="statCards">
+            <div class="stat"><div class="value" id="statItems">&mdash;</div><div class="label">Listings</div></div>
+            <div class="stat"><div class="value" id="statLost">&mdash;</div><div class="label">Lost</div></div>
+            <div class="stat"><div class="value" id="statFound">&mdash;</div><div class="label">Found</div></div>
+            <div class="stat"><div class="value" id="statReturned">&mdash;</div><div class="label">Returned</div></div>
+            <div class="stat"><div class="value" id="statUsers">&mdash;</div><div class="label">Members</div></div>
+            <div class="stat"><div class="value" id="statClaims">&mdash;</div><div class="label">Claims</div></div>
+            <div class="stat"><div class="value" id="statPending">&mdash;</div><div class="label">Pending claims</div></div>
+          </section>
+
+          <section class="card card-pad mb-3" aria-labelledby="chart-title">
+            <div class="row-between">
+              <h2 id="chart-title" class="mb-0">Listings over the last 14 days</h2>
+              <p class="text-muted mb-0 text-sm" id="chartSummary"></p>
+            </div>
+            <div class="chart" id="trendChart" role="img" aria-label="Bar chart of listings created per day over the last 14 days"></div>
+          </section>
+
+          <div class="admin-grid mb-3">
+            <section class="card card-pad" aria-labelledby="cat-title">
+              <h2 id="cat-title">By category</h2>
+              <table class="data">
+                <caption class="visually-hidden">Listings per category</caption>
+                <thead><tr><th scope="col">Category</th><th scope="col">Listings</th></tr></thead>
+                <tbody id="categoryBody"></tbody>
+              </table>
+            </section>
+
+            <section class="card card-pad" aria-labelledby="loc-title">
+              <h2 id="loc-title">By campus location</h2>
+              <table class="data">
+                <caption class="visually-hidden">Listings per campus location</caption>
+                <thead><tr><th scope="col">Location</th><th scope="col">Listings</th></tr></thead>
+                <tbody id="locationBody"></tbody>
+              </table>
+            </section>
+          </div>
+
+          <section aria-labelledby="admin-claims-title" class="mb-3">
+            <div class="row-between mb-2">
+              <h2 id="admin-claims-title" class="mb-0">Claims</h2>
+              <label class="text-sm text-muted" for="claimFilter">Filter
+                <select class="select" id="claimFilter">
+                  <option value="">All claims</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </label>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="All claims">
+              <table class="data">
+                <caption class="visually-hidden">All claims</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Claimant</th>
+                    <th scope="col">Message</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Submitted</th>
+                  </tr>
+                </thead>
+                <tbody id="adminClaimsBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section aria-labelledby="admin-items-title">
+            <div class="row-between mb-2">
+              <h2 id="admin-items-title" class="mb-0">Listings</h2>
+              <label class="text-sm text-muted" for="itemStatusFilter">Filter
+                <select class="select" id="itemStatusFilter">
+                  <option value="">All listings</option>
+                  <option value="open">Open</option>
+                  <option value="claimed">Claimed</option>
+                  <option value="returned">Returned</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </label>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="All listings">
+              <table class="data">
+                <caption class="visually-hidden">All listings</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Owner</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Reported</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adminItemsBody"></tbody>
+              </table>
+            </div>
+            <p class="text-muted text-sm mt-2" id="adminItemsCount"></p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="mb-0">&copy; <span id="year"></span> Campus Lost &amp; Found Portal &middot; Sai University, School of Computing and Data Science</p>
+        <div class="footer-links">
+          <a href="/index.html">Home</a>
+          <a href="/browse.html">Browse</a>
+          <a href="/report.html">Report an item</a>
+          <a href="/api/health">API health</a>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast-host" id="toastHost" aria-live="polite"></div>
+    <script type="module" src="/js/pages/admin.js"></script>
+  </body>
+</html>

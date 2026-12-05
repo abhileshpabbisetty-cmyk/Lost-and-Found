@@ -74,6 +74,7 @@ function renderAuthArea() {
   const user = getStoredUser();
   if (user && getToken()) {
     area.innerHTML = `
+      ${user.role === 'admin' ? '<a class="nav-link" href="/admin.html" data-nav="admin">Admin</a>' : ''}
       <span class="chip" title="${esc(user.email)}">${esc(initials(user.name))} &middot; ${esc(user.name)}</span>
       <button class="btn btn-ghost btn-sm" type="button" id="navLogout">Log out</button>`;
     const btn = document.getElementById('navLogout');

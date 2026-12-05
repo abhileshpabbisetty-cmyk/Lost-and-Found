@@ -138,6 +138,31 @@ async function seed() {
   }
   console.log(`[seed] inserted ${inserted} sample listing(s)`);
 
+  // One sample listing is seeded as 'claimed', so give it the claim that
+  // justifies that status rather than leaving the data self-contradictory.
+  const { rows: claimedItems } = await db.query(
+    "select id from items where status = 'claimed' limit 1"
+  );
+  if (claimedItems.length > 0) {
+    const itemId = claimedItems[0].id;
+    const { rows: existingClaim } = await db.query('select id from claims where item_id = $1 limit 1', [itemId]);
+    if (existingClaim.length === 0) {
+      const claimant = users['abhilesh@saiuniversity.edu'].id;
+      await db.query(
+        `insert into claims (item_id, claimant_id, message, proof, status, reviewed_at, review_note)
+         values ($1, $2, $3, $4, 'approved', now(), $5)`,
+        [
+          itemId,
+          claimant,
+          'This is my textbook; my name is written inside the front cover and chapters 3 to 7 are highlighted.',
+          'Name inside the cover',
+          'Matched the name and the highlighting',
+        ]
+      );
+      console.log('[seed] added the claim that explains the sample claimed listing');
+    }
+  }
+
   const { rows } = await db.query('select count(*)::int as total from items');
   console.log(`[seed] done. ${rows[0].total} listings in the database.`);
   if (IS_PRODUCTION) {

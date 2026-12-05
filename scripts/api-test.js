@@ -587,6 +587,181 @@ async function main() {
   check('an absurd page number is clamped', hugePage.status === 200 && hugePage.body?.data?.pagination?.page === 1000, `got ${hugePage.body?.data?.pagination?.page}`);
 
   // ---------------------------------------------------------------------
+  // 6d. Claims workflow
+  // ---------------------------------------------------------------------
+  section('6. Claims workflow');
+
+  // A found item owned by the main student, claimed by others.
+  const foundItem = await api('POST', '/api/items', {
+    token: studentToken,
+    body: {
+      title: 'Found: Blue Umbrella',
+      description: 'Blue folding umbrella found near the library entrance this morning.',
+      category: 'Other',
+      location: 'Central Library',
+      type: 'found',
+      dateLostOrFound: today,
+    },
+  });
+  const foundItemId = foundItem.body?.data?.item?.id;
+  check('a found item was created for the claim tests', foundItem.status === 201);
+
+  const claimA = await api('POST', `/api/items/${foundItemId}/claims`, {
+    token: otherToken,
+    body: { message: 'This is my umbrella, it has a small tear on the handle.', proof: 'Photo on my phone' },
+  });
+  check('a claim can be submitted', claimA.status === 201, JSON.stringify(claimA.body));
+  const claimAId = claimA.body?.data?.claim?.id;
+  check('the claim records the claimant', claimA.body?.data?.claim?.claimant?.email === 'other@test.edu');
+  check('a new claim starts pending', claimA.body?.data?.claim?.status === 'pending');
+
+  const duplicateClaim = await api('POST', `/api/items/${foundItemId}/claims`, {
+    token: otherToken,
+    body: { message: 'This is my umbrella, it has a small tear on the handle.' },
+  });
+  check('a second claim on the same item returns 409', duplicateClaim.status === 409, `got ${duplicateClaim.status}`);
+
+  const ownClaim = await api('POST', `/api/items/${foundItemId}/claims`, {
+    token: studentToken,
+    body: { message: 'Trying to claim my own listing, which must be refused.' },
+  });
+  check('claiming your own listing returns 400', ownClaim.status === 400, `got ${ownClaim.status}`);
+
+  const shortClaim = await api('POST', `/api/items/${foundItemId}/claims`, {
+    token: adminToken,
+    body: { message: 'short' },
+  });
+  check('a too-short claim message returns 400', shortClaim.status === 400, `got ${shortClaim.status}`);
+
+  const lostItem = await api('POST', '/api/items', {
+    token: studentToken,
+    body: {
+      title: 'Lost: Green Notebook',
+      description: 'Green spiral notebook lost somewhere in the academic block.',
+      category: 'Books & Notes',
+      location: 'Main Academic Block',
+      type: 'lost',
+      dateLostOrFound: today,
+    },
+  });
+  const lostClaim = await api('POST', `/api/items/${lostItem.body?.data?.item?.id}/claims`, {
+    token: otherToken,
+    body: { message: 'I believe this notebook is mine, it has my name inside.' },
+  });
+  check('claiming a lost listing returns 400', lostClaim.status === 400, `got ${lostClaim.status}`);
+
+  const missingItemClaim = await api('POST', '/api/items/00000000-0000-4000-8000-000000000000/claims', {
+    token: otherToken,
+    body: { message: 'Claiming an item that does not exist at all.' },
+  });
+  check('claiming a missing item returns 404', missingItemClaim.status === 404, `got ${missingItemClaim.status}`);
+
+  const claimNoToken = await api('POST', `/api/items/${foundItemId}/claims`, {
+    body: { message: 'Claiming without being signed in at all.' },
+  });
+  check('claiming without a token returns 401', claimNoToken.status === 401, `got ${claimNoToken.status}`);
+
+  // A second claimant, so approval can be shown to reject the others.
+  const claimB = await api('POST', `/api/items/${foundItemId}/claims`, {
+    token: adminToken,
+    body: { message: 'I think this umbrella is mine, I lost one just like it.' },
+  });
+  check('a second user can claim the same item', claimB.status === 201, `got ${claimB.status}`);
+  const claimBId = claimB.body?.data?.claim?.id;
+
+  const myClaims = await api('GET', '/api/claims/mine', { token: otherToken });
+  check('GET /api/claims/mine returns my claim', myClaims.body?.data?.claims?.some((c) => c.id === claimAId));
+
+  const received = await api('GET', '/api/claims/received', { token: studentToken });
+  check('GET /api/claims/received shows claims on my listings', received.body?.data?.claims?.length >= 2);
+
+  const receivedNoAuth = await api('GET', '/api/claims/received');
+  check('GET /api/claims/received without a token returns 401', receivedNoAuth.status === 401);
+
+  const reviewByStranger = await api('PATCH', `/api/claims/${claimAId}`, {
+    token: otherToken,
+    body: { status: 'approved' },
+  });
+  check('the claimant cannot approve their own claim', reviewByStranger.status === 403, `got ${reviewByStranger.status}`);
+
+  const badReviewStatus = await api('PATCH', `/api/claims/${claimAId}`, {
+    token: studentToken,
+    body: { status: 'maybe' },
+  });
+  check('an invalid review status returns 400', badReviewStatus.status === 400, `got ${badReviewStatus.status}`);
+
+  const approve = await api('PATCH', `/api/claims/${claimAId}`, {
+    token: studentToken,
+    body: { status: 'approved', reviewNote: 'Verified the tear on the handle' },
+  });
+  check('the item owner can approve a claim', approve.status === 200, JSON.stringify(approve.body));
+  check('the claim becomes approved', approve.body?.data?.claim?.status === 'approved');
+
+  const itemAfterApproval = await api('GET', `/api/items/${foundItemId}`);
+  check('approving a claim marks the item as claimed', itemAfterApproval.body?.data?.item?.status === 'claimed');
+
+  const claimBAfter = await api('GET', '/api/claims/received', { token: studentToken });
+  const rejectedB = claimBAfter.body?.data?.claims?.find((c) => c.id === claimBId);
+  check('the competing claim is rejected automatically', rejectedB?.status === 'rejected', rejectedB?.status);
+
+  const approveAgain = await api('PATCH', `/api/claims/${claimAId}`, {
+    token: studentToken,
+    body: { status: 'rejected' },
+  });
+  check('an already reviewed claim cannot be reviewed again', approveAgain.status === 400, `got ${approveAgain.status}`);
+
+  // ---------------------------------------------------------------------
+  // 6e. Admin dashboard
+  // ---------------------------------------------------------------------
+  section('7. Admin dashboard');
+
+  const adminStatsNoToken = await api('GET', '/api/admin/stats');
+  check('admin stats without a token returns 401', adminStatsNoToken.status === 401);
+
+  const adminStatsAsUser = await api('GET', '/api/admin/stats', { token: studentToken });
+  check('admin stats as a normal user returns 403', adminStatsAsUser.status === 403, `got ${adminStatsAsUser.status}`);
+
+  const adminStats = await api('GET', '/api/admin/stats', { token: adminToken });
+  check('admin stats returns 200 for an admin', adminStats.status === 200, JSON.stringify(adminStats.body).slice(0, 120));
+  const stats = adminStats.body?.data || {};
+  check('stats include item totals', typeof stats.totals?.items === 'number');
+  check('stats include a user count', typeof stats.totals?.users === 'number');
+  check('stats include a pending claim count', typeof stats.totals?.pendingClaims === 'number');
+  check('stats include a 14-day trend', Array.isArray(stats.trend) && stats.trend.length === 14);
+  check('stats include the category breakdown', Array.isArray(stats.byCategory) && stats.byCategory.length > 0);
+  check('stats include claims by status', Array.isArray(stats.claimsByStatus) && stats.claimsByStatus.length === 3);
+
+  const adminItems = await api('GET', '/api/admin/items?limit=5', { token: adminToken });
+  check('admin can list every item', adminItems.status === 200 && adminItems.body?.data?.pagination?.total > 0);
+
+  const adminItemsFiltered = await api('GET', '/api/admin/items?status=claimed', { token: adminToken });
+  check(
+    'admin item filters work',
+    adminItemsFiltered.body?.data?.items?.every((i) => i.status === 'claimed')
+  );
+
+  const adminClaims = await api('GET', '/api/admin/claims', { token: adminToken });
+  check('admin can list every claim', adminClaims.status === 200 && adminClaims.body?.data?.total >= 2);
+
+  const adminPending = await api('GET', '/api/admin/claims?status=pending', { token: adminToken });
+  check('admin claim filters work', adminPending.body?.data?.claims?.every((c) => c.status === 'pending'));
+
+  const adminStatus = await api('PATCH', `/api/admin/items/${foundItemId}`, {
+    token: adminToken,
+    body: { status: 'returned' },
+  });
+  check('admin can change a listing status', adminStatus.status === 200 && adminStatus.body?.data?.item?.status === 'returned');
+
+  const adminBadStatus = await api('PATCH', `/api/admin/items/${foundItemId}`, {
+    token: adminToken,
+    body: { status: 'gone' },
+  });
+  check('admin status change validates the value', adminBadStatus.status === 400);
+
+  const adminAsUser = await api('GET', '/api/admin/items', { token: studentToken });
+  check('a normal user cannot read the admin item list', adminAsUser.status === 403);
+
+  // ---------------------------------------------------------------------
   // 7. Miscellaneous
   // ---------------------------------------------------------------------
   section('6. Metadata and error handling');

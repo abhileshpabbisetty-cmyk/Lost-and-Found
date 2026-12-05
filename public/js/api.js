@@ -115,6 +115,36 @@ export const itemsApi = {
   remove: (id) => apiFetch(`/items/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
+export const claimsApi = {
+  create: (itemId, body) =>
+    apiFetch(`/items/${encodeURIComponent(itemId)}/claims`, { method: 'POST', body }),
+  mine: () => apiFetch('/claims/mine'),
+  received: () => apiFetch('/claims/received'),
+  review: (id, body) => apiFetch(`/claims/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+};
+
+export const adminApi = {
+  stats: () => apiFetch('/admin/stats'),
+  items: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.set(key, value);
+    });
+    const qs = query.toString();
+    return apiFetch(`/admin/items${qs ? `?${qs}` : ''}`);
+  },
+  updateItemStatus: (id, status) =>
+    apiFetch(`/admin/items/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+  claims: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.set(key, value);
+    });
+    const qs = query.toString();
+    return apiFetch(`/admin/claims${qs ? `?${qs}` : ''}`);
+  },
+};
+
 export const metaApi = {
   options: () => apiFetch('/meta/options', { skipAuth: true }),
 };

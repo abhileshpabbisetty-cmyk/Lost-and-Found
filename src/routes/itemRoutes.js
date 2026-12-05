@@ -3,6 +3,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const itemController = require('../controllers/itemController');
+const claimController = require('../controllers/claimController');
 const { protect, optionalAuth } = require('../middleware/auth');
 const { handleItemImage } = require('../middleware/upload');
 
@@ -24,6 +25,9 @@ router
   .route('/')
   .get(optionalAuth, itemController.listItems)
   .post(protect, createLimiter, handleItemImage, itemController.createItem);
+
+// Claiming a found item.
+router.post('/:id/claims', protect, claimController.createClaim);
 
 router
   .route('/:id')

@@ -1,6 +1,6 @@
 /** User dashboard: profile, personal statistics and management of own listings. */
 
-import { authApi, itemsApi } from '../api.js';
+import { authApi, claimsApi, itemsApi } from '../api.js';
 import { endSession, initLayout, isLoggedIn, logout } from '../auth.js';
 import {
   esc,
@@ -112,8 +112,10 @@ async function removeItem(id, btn) {
 
 function wireTabs() {
   const tabs = [
-    { tab: document.getElementById('tab-listings'), panel: document.getElementById('panel-listings') },
-    { tab: document.getElementById('tab-profile'), panel: document.getElementById('panel-profile') },
+    { tab: document.getElementById('tab-listings'), panel: document.getElementById('panel-listings'), onShow: null },
+    { tab: document.getElementById('tab-myclaims'), panel: document.getElementById('panel-myclaims'), onShow: loadMyClaims },
+    { tab: document.getElementById('tab-received'), panel: document.getElementById('panel-received'), onShow: loadReceivedClaims },
+    { tab: document.getElementById('tab-profile'), panel: document.getElementById('panel-profile'), onShow: null },
   ];
 
   const select = (entry) => {
@@ -123,6 +125,7 @@ function wireTabs() {
       other.tab.tabIndex = selected ? 0 : -1;
       other.panel.hidden = !selected;
     });
+    if (entry.onShow) entry.onShow();
   };
 
   tabs.forEach((entry, index) => {
@@ -182,6 +185,121 @@ function wireProfileForm() {
       return;
     }
   });
+}
+
+/** Re-fetches the user's listings after something changes them. */
+async function loadListings() {
+  const listings = await itemsApi.mine();
+  myItems = listings.items;
+  renderListings();
+  renderStats();
+}
+
+function claimRowStatus(claim) {
+  return statusBadge(claim.status);
+}
+
+async function loadMyClaims() {
+  const body = document.getElementById('myClaimsBody');
+  const emptyBox = document.getElementById('myClaimsEmpty');
+  if (!body) return;
+
+  body.innerHTML = '<tr><td colspan="4" class="text-muted">Loading...</td></tr>';
+  try {
+    const { claims } = await claimsApi.mine();
+    if (claims.length === 0) {
+      body.innerHTML = '';
+      emptyBox.hidden = false;
+      emptyBox.innerHTML = `<div class="empty"><h3>No claims yet</h3><p>When you claim an item someone found, it appears here.</p><a class="btn" href="/browse.html?type=found">Browse found items</a></div>`;
+      return;
+    }
+    emptyBox.hidden = true;
+    body.innerHTML = claims
+      .map(
+        (claim) => `
+        <tr>
+          <td><a href="/item.html?id=${encodeURIComponent(claim.itemId)}"><strong>${esc(claim.itemTitle)}</strong></a></td>
+          <td>${claimRowStatus(claim)}</td>
+          <td class="text-sm">${esc(claim.message)}</td>
+          <td>${esc(formatDate(claim.createdAt))}</td>
+        </tr>`
+      )
+      .join('');
+  } catch (err) {
+    if (err.status === 401) return endSession('Your session ended. Please log in again.');
+    body.innerHTML = `<tr><td colspan="4" class="text-muted">${esc(err.message)}</td></tr>`;
+  }
+}
+
+async function loadReceivedClaims() {
+  const body = document.getElementById('receivedBody');
+  const emptyBox = document.getElementById('receivedEmpty');
+  if (!body) return;
+
+  body.innerHTML = '<tr><td colspan="5" class="text-muted">Loading...</td></tr>';
+  try {
+    const { claims } = await claimsApi.received();
+    if (claims.length === 0) {
+      body.innerHTML = '';
+      emptyBox.hidden = false;
+      emptyBox.innerHTML = `<div class="empty"><h3>No claims yet</h3><p>Claims on the items you reported as found will appear here.</p></div>`;
+      return;
+    }
+    emptyBox.hidden = true;
+    body.innerHTML = claims
+      .map(
+        (claim) => `
+        <tr>
+          <td><a href="/item.html?id=${encodeURIComponent(claim.itemId)}"><strong>${esc(claim.itemTitle)}</strong></a></td>
+          <td>
+            <strong>${esc(claim.claimant.name)}</strong>
+            <div class="text-muted text-sm">${esc(claim.claimant.email)}</div>
+          </td>
+          <td class="text-sm">
+            ${esc(claim.message)}
+            ${claim.proof ? `<div class="text-muted text-sm">Proof: ${esc(claim.proof)}</div>` : ''}
+          </td>
+          <td>${claimRowStatus(claim)}</td>
+          <td>
+            ${
+              claim.status === 'pending'
+                ? `<div class="actions-cell">
+                     <button class="btn btn-sm" type="button" data-approve="${esc(claim.id)}">Approve</button>
+                     <button class="btn btn-danger btn-sm" type="button" data-reject="${esc(claim.id)}">Reject</button>
+                   </div>`
+                : `<span class="text-muted text-sm">${esc(claim.reviewNote || 'Reviewed')}</span>`
+            }
+          </td>
+        </tr>`
+      )
+      .join('');
+
+    body.querySelectorAll('[data-approve]').forEach((btn) => {
+      btn.addEventListener('click', () => reviewClaim(btn.dataset.approve, 'approved', btn));
+    });
+    body.querySelectorAll('[data-reject]').forEach((btn) => {
+      btn.addEventListener('click', () => reviewClaim(btn.dataset.reject, 'rejected', btn));
+    });
+  } catch (err) {
+    if (err.status === 401) return endSession('Your session ended. Please log in again.');
+    body.innerHTML = `<tr><td colspan="5" class="text-muted">${esc(err.message)}</td></tr>`;
+  }
+}
+
+async function reviewClaim(id, status, btn) {
+  const verb = status === 'approved' ? 'approve' : 'reject';
+  if (!window.confirm(`Are you sure you want to ${verb} this claim?`)) return;
+
+  btn.disabled = true;
+  try {
+    await claimsApi.review(id, { status });
+    toast(`Claim ${status}`);
+    await Promise.all([loadReceivedClaims(), loadListings()]);
+  } catch (err) {
+    if (err.status === 401) return endSession('Your session ended. Please log in again.');
+    btn.disabled = false;
+    toast(err.message, 'error');
+  }
 }
 
 async function boot() {

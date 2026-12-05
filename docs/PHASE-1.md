@@ -26,13 +26,13 @@ register, log in, post a listing, find it again, and manage it.
 
 **Supporting material**
 
-- 40-request Postman collection with automated assertions, self-contained and re-runnable.
-- End-to-end API test: 111 checks against an in-memory PostgreSQL, no server required.
+- 55-request Postman collection with automated assertions, self-contained and re-runnable.
+- End-to-end API test: 148 checks against an in-memory PostgreSQL, no server required.
 - Smoke test covering 23 route, validation and security checks.
 - Render blueprint (`render.yaml`) and a step-by-step deployment guide.
 - This document and the project README.
 
-## What Phase 2 adds
+## What Phase 2 adds (now built — see PHASE-2.md)
 
 1. **Claim management** — `POST /api/items/:id/claims`, `GET /api/claims/mine`,
    `GET /api/claims/received`, `PATCH /api/claims/:id` (approve/reject). Approving a claim moves the

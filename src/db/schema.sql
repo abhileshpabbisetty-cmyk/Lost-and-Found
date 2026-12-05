@@ -80,6 +80,7 @@ create table if not exists claims (
 create index if not exists claims_item_idx on claims (item_id);
 create index if not exists claims_claimant_idx on claims (claimant_id);
 create index if not exists claims_status_idx on claims (status);
+create index if not exists claims_item_status_idx on claims (item_id, status);
 
 
 -- ---------------------------------------------------------------------------

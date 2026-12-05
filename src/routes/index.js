@@ -5,6 +5,8 @@ const authRoutes = require('./authRoutes');
 const itemRoutes = require('./itemRoutes');
 const metaRoutes = require('./metaRoutes');
 const imageController = require('../controllers/imageController');
+const claimRoutes = require('./claimRoutes');
+const adminRoutes = require('./adminRoutes');
 const db = require('../config/db');
 
 const router = express.Router();
@@ -37,5 +39,7 @@ router.get('/images/:id', imageController.getImage);
 router.use('/auth', authRoutes);
 router.use('/items', itemRoutes);
 router.use('/meta', metaRoutes);
+router.use('/claims', claimRoutes);
+router.use('/admin', adminRoutes);
 
 module.exports = router;

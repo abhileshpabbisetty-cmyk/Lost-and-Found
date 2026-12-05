@@ -8,9 +8,10 @@ Built for the **Web Technology and Internet Programming** individual project
 
 - **Database:** Supabase (PostgreSQL)
 - **Hosting:** Render (Node.js web service)
-- **Status:** Phase 1 complete — authentication, reporting, search and the user dashboard all work
-  against the live database. Phase 2 (claims workflow, admin dashboard, charts) is described in
-  [`docs/PHASE-1.md`](docs/PHASE-1.md).
+- **Status:** Complete. Authentication, reporting, search, claims, the user dashboard and the admin
+  dashboard all work against the live database. Phase 1 is described in
+  [`docs/PHASE-1.md`](docs/PHASE-1.md), Phase 2 (claims and admin) in
+  [`docs/PHASE-2.md`](docs/PHASE-2.md).
 
 ---
 
@@ -23,10 +24,10 @@ Built for the **Web Technology and Internet Programming** individual project
 | Lost and found report form (name, category, description, location, date, image) | `public/report.html` | Done |
 | Search by keyword, filter by category / location / type / status, sorting | `src/repositories/itemRepository.js`, `public/browse.html` | Done |
 | User dashboard: view and manage personal listings | `public/dashboard.html` | Done |
-| Claim management (submit / review / approve / reject) | Table created; routes in Phase 2 | Phase 2 |
-| Admin dashboard with statistics | In Phase 2 | Phase 2 |
+| Claim management (submit / review / approve / reject) | `src/controllers/claimController.js`, dashboard tabs, item page | Done |
+| Admin dashboard with statistics | `src/controllers/adminController.js`, `public/admin.html` | Done |
 | 10+ sample records | `src/seed/seed.js` (14 listings) | Done |
-| Postman test suite | `postman/Campus-Lost-and-Found.postman_collection.json` (40 requests) | Done |
+| Postman test suite | `postman/Campus-Lost-and-Found.postman_collection.json` (55 requests) | Done |
 
 ## 2. Technology stack
 
@@ -57,11 +58,14 @@ campus-lost-and-found/
 │   ├── repositories/            # every SQL statement lives here
 │   │   ├── userRepository.js
 │   │   ├── itemRepository.js
-│   │   └── imageRepository.js
+│   │   ├── imageRepository.js
+│   │   └── claimRepository.js
 │   ├── controllers/             # request handling, validation, HTTP status codes
 │   │   ├── authController.js
 │   │   ├── itemController.js
-│   │   └── imageController.js
+│   │   ├── imageController.js
+│   │   ├── claimController.js
+│   │   └── adminController.js
 │   ├── services/images.js       # stores and deletes item photos in PostgreSQL
 │   ├── middleware/              # auth guards, image upload, error translation
 │   ├── routes/                  # auth, items, meta, health
@@ -73,7 +77,8 @@ campus-lost-and-found/
 │   ├── item.html                # item detail
 │   ├── report.html              # create / edit a listing
 │   ├── login.html, register.html
-│   ├── dashboard.html           # user dashboard
+│   ├── dashboard.html           # user dashboard (listings, claims, profile)
+│   ├── admin.html               # admin dashboard (stats, claims, moderation)
 │   ├── css/styles.css           # design system + responsive layout
 │   └── js/
 │       ├── api.js               # fetch wrapper, token handling, typed errors
@@ -82,7 +87,7 @@ campus-lost-and-found/
 │       └── pages/               # one module per page
 ├── scripts/
 │   ├── db-init.js               # applies src/db/schema.sql
-│   ├── api-test.js              # 111 end-to-end API checks against in-memory Postgres
+│   ├── api-test.js              # 148 end-to-end API checks against in-memory Postgres
 │   └── smoke-test.js            # 23 route, validation and security checks
 ├── postman/                     # Postman collection with assertions
 └── docs/
@@ -191,6 +196,30 @@ Base URL: `https://<your-app>.onrender.com/api`
 | POST | `/items` | Private | Create a listing (JSON or multipart with `image`) |
 | PATCH | `/items/:id` | Owner or admin | Update fields |
 | DELETE | `/items/:id` | Owner or admin | Delete the listing and its image |
+| POST | `/items/:id/claims` | Signed in | Claim a found item |
+
+### Claims
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/items/:id/claims` | Signed in | Claim a found item (not your own) |
+| GET | `/claims/mine` | Private | Claims you submitted |
+| GET | `/claims/received` | Private | Claims on your listings |
+| PATCH | `/claims/:id` | Listing owner or admin | Approve or reject a claim |
+
+Approving a claim marks the item as `claimed` and rejects the competing claims, all in one
+transaction.
+
+### Admin
+
+Every route requires a signed-in account with `role = 'admin'`.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/admin/stats` | Totals, 14-day trend, category and location breakdowns, claims by status |
+| GET | `/admin/items` | Every listing with filters and pagination |
+| PATCH | `/admin/items/:id` | Change a listing's status |
+| GET | `/admin/claims` | Every claim, optionally `?status=pending` |
 
 ### Query parameters for `GET /items`
 
@@ -292,7 +321,7 @@ exposed in the browse page's "Sort by" dropdown.
 ## 10. Testing
 
 ```bash
-npm run test:api   # 111 end-to-end API checks
+npm run test:api   # 148 end-to-end API checks
 npm run smoke      # 23 route, validation and security checks
 ```
 
@@ -310,7 +339,9 @@ handled, and every protected route returns 401 without a token.
 
 For the manual demonstration, import
 `postman/Campus-Lost-and-Found.postman_collection.json` into Postman, set `baseUrl`, run
-**Login (success)** once to capture the token, then run the collection — 40 requests with assertions, self-contained and re-runnable.
+**Login (success)** once to capture the token, then run the collection — 55 requests with assertions, self-contained and re-runnable. The admin
+group needs an admin account: put its email and password in the `adminEmail` and `adminPassword`
+variables.
 
 ## 11. AI assistance disclosure
 
