@@ -1,7 +1,7 @@
 /** User dashboard: profile, personal statistics and management of own listings. */
 
 import { authApi, itemsApi } from '../api.js';
-import { initLayout, isLoggedIn, logout } from '../auth.js';
+import { endSession, initLayout, isLoggedIn, logout } from '../auth.js';
 import {
   esc,
   formatDate,
@@ -104,6 +104,7 @@ async function removeItem(id, btn) {
     renderStats();
     toast('Listing deleted');
   } catch (err) {
+    if (err.status === 401) return endSession('Your session ended. Please log in again.');
     btn.disabled = false;
     toast(err.message, 'error');
   }
@@ -115,15 +116,35 @@ function wireTabs() {
     { tab: document.getElementById('tab-profile'), panel: document.getElementById('panel-profile') },
   ];
 
-  tabs.forEach((entry) => {
-    entry.tab.addEventListener('click', () => {
-      tabs.forEach((other) => {
-        const selected = other === entry;
-        other.tab.setAttribute('aria-selected', String(selected));
-        other.panel.hidden = !selected;
-      });
+  const select = (entry) => {
+    tabs.forEach((other) => {
+      const selected = other === entry;
+      other.tab.setAttribute('aria-selected', String(selected));
+      other.tab.tabIndex = selected ? 0 : -1;
+      other.panel.hidden = !selected;
+    });
+  };
+
+  tabs.forEach((entry, index) => {
+    entry.tab.addEventListener('click', () => select(entry));
+
+    // A tablist must be operable from the keyboard: arrows move between tabs.
+    entry.tab.addEventListener('keydown', (event) => {
+      const keys = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity };
+      if (!(event.key in keys)) return;
+      event.preventDefault();
+
+      let target;
+      if (event.key === 'Home') target = 0;
+      else if (event.key === 'End') target = tabs.length - 1;
+      else target = (index + keys[event.key] + tabs.length) % tabs.length;
+
+      select(tabs[target]);
+      tabs[target].tab.focus();
     });
   });
+
+  tabs[0].tab.tabIndex = 0;
 }
 
 function wireProfileForm() {
@@ -156,7 +177,9 @@ function wireProfileForm() {
       showAlert(successBox, 'Profile updated');
       toast('Profile updated');
     } catch (err) {
+      if (err.status === 401) return endSession('Your session ended. Please log in again.');
       showAlert(errorBox, err.message);
+      return;
     }
   });
 }
@@ -185,7 +208,7 @@ async function boot() {
     renderStats();
   } catch (err) {
     if (err.status === 401) {
-      window.location.replace('/login.html?next=/dashboard.html');
+      endSession('Your session ended. Please log in again.');
       return;
     }
     toast(err.message, 'error');

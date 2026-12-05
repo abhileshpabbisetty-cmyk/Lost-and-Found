@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Campus Lost and Found Portal - API",
-    "description": "API test suite for the Campus Lost and Found Portal (Sai University Web Technology project). Runs against the Express API backed by Supabase PostgreSQL. Covers successful requests, invalid input, item retrieval and updates, authorization rules and unauthorized access.",
+    "description": "API test suite for the Campus Lost and Found Portal (Sai University Web Technology project). Runs against the Express API backed by Supabase PostgreSQL.\n\nRun the whole collection top to bottom: it creates its own users and listings, stores the ids it needs in collection variables, and cleans up after itself. Emails are generated per run, so it can be re-run without duplicate-email errors.\n\nSet only `baseUrl` before running.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -14,13 +14,28 @@
       "value": ""
     },
     {
+      "key": "tokenB",
+      "value": ""
+    },
+    {
       "key": "itemId",
       "value": ""
     },
     {
       "key": "otherItemId",
-      "value": "",
-      "description": "An item id owned by a DIFFERENT user, used for the 403 authorization test."
+      "value": ""
+    },
+    {
+      "key": "imageUrl",
+      "value": ""
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    },
+    {
+      "key": "otherEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -42,7 +57,7 @@
                 "health"
               ]
             },
-            "description": "Public endpoint. Confirms the server is up before running the rest of the suite."
+            "description": "Liveness check. Never touches the database."
           },
           "event": [
             {
@@ -73,7 +88,7 @@
                 "db"
               ]
             },
-            "description": "Confirms the API can reach Supabase PostgreSQL. Returns 503 when the database is unreachable."
+            "description": "Readiness check: confirms the API can reach Supabase PostgreSQL."
           },
           "event": [
             {
@@ -104,7 +119,7 @@
                 "options"
               ]
             },
-            "description": "Returns the categories, campus locations and statuses the frontend uses to build its dropdowns."
+            "description": "The categories and campus buildings the frontend builds its dropdowns from."
           },
           "event": [
             {
@@ -113,7 +128,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Categories are returned', () => pm.expect(pm.response.json().data.categories).to.be.an('array').that.is.not.empty);"
+                  "pm.test('Categories are returned', () => pm.expect(pm.response.json().data.categories).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Locations are returned', () => pm.expect(pm.response.json().data.locations).to.be.an('array').that.is.not.empty);"
                 ]
               }
             }
@@ -145,10 +161,10 @@
                 "register"
               ]
             },
-            "description": "Creates an account and signs the user in. Role is always 'user'; admins only come from the seed script.",
+            "description": "Creates an account with a per-run email and saves the token for every later request.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Tester\",\n  \"email\": \"postman.tester@saiuniversity.edu\",\n  \"password\": \"Test@12345\"\n}",
+              "raw": "{\n  \"name\": \"Postman Tester\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"Test@12345\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -158,13 +174,30 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Unique per run, so re-running the collection does not hit a 409.",
+                  "pm.collectionVariables.set('testEmail', 'postman.' + Date.now() + '@saiuniversity.edu');",
+                  "pm.collectionVariables.set('otherEmail', 'postman.b.' + Date.now() + '@saiuniversity.edu');"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('Token is returned', () => pm.expect(pm.response.json().data.token).to.be.a('string'));",
-                  "pm.test('Role defaults to user', () => pm.expect(pm.response.json().data.user.role).to.eql('user'));"
+                  "const body = pm.response.json();",
+                  "pm.test('Token is returned', () => pm.expect(body.data.token).to.be.a('string'));",
+                  "pm.test('Role defaults to user', () => pm.expect(body.data.user.role).to.eql('user'));",
+                  "pm.test('No password field is returned', () => {",
+                  "  pm.expect(body.data.user).to.not.have.property('password');",
+                  "  pm.expect(body.data.user).to.not.have.property('password_hash');",
+                  "});",
+                  "pm.collectionVariables.set('token', body.data.token);"
                 ]
               }
             }
@@ -191,7 +224,7 @@
                 "register"
               ]
             },
-            "description": "Validation test: short name, malformed email and a password under 8 characters must all be rejected.",
+            "description": "Short name, malformed email and a password under 8 characters must all be rejected.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"A\",\n  \"email\": \"not-an-email\",\n  \"password\": \"123\"\n}",
@@ -209,14 +242,62 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Field errors are returned', () => pm.expect(pm.response.json().errors).to.have.property('email'));"
+                  "pm.test('Every bad field is reported', () => {",
+                  "  const errors = pm.response.json().errors;",
+                  "  ['name','email','password'].forEach(f => pm.expect(errors).to.have.property(f));",
+                  "});"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Login (success) - stores token",
+          "name": "Register a second user for the authorization tests",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "A second account, used to prove that one user cannot touch another user's listing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Second User\",\n  \"email\": \"{{otherEmail}}\",\n  \"password\": \"Test@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('tokenB', pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with a seeded account",
           "request": {
             "method": "POST",
             "header": [
@@ -236,7 +317,7 @@
                 "login"
               ]
             },
-            "description": "Logs in with a seeded account and saves the JWT into the collection variable 'token' for every later request.",
+            "description": "Logs in with the seeded student account (npm run seed). Not used for the token variable.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"abhilesh@saiuniversity.edu\",\n  \"password\": \"Student@12345\"\n}",
@@ -254,16 +335,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Token is returned', () => pm.expect(body.data.token).to.be.a('string'));",
-                  "pm.collectionVariables.set('token', body.data.token);"
+                  "pm.test('Token is returned', () => pm.expect(pm.response.json().data.token).to.be.a('string'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Login with wrong password (failure)",
+          "name": "Login with the wrong password (failure)",
           "request": {
             "method": "POST",
             "header": [
@@ -301,7 +380,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 401', () => pm.response.to.have.status(401));",
-                  "pm.test('Generic message does not reveal which field failed', () => pm.expect(pm.response.json().message).to.eql('Invalid email or password'));"
+                  "pm.test('Message does not reveal which field failed', () => pm.expect(pm.response.json().message).to.eql('Invalid email or password'));"
                 ]
               }
             }
@@ -337,7 +416,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Password is never returned', () => pm.expect(pm.response.json().data.user).to.not.have.property('password'));"
+                  "pm.test('Password is never returned', () => {",
+                  "  const u = pm.response.json().data.user;",
+                  "  pm.expect(u).to.not.have.property('password');",
+                  "  pm.expect(u).to.not.have.property('password_hash');",
+                  "});"
                 ]
               }
             }
@@ -372,6 +455,103 @@
               }
             }
           ]
+        },
+        {
+          "name": "Update my profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Only name, department and phone can be changed. Role cannot be escalated here.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"department\": \"B.Tech Computer Science\",\n  \"phone\": \"9876543210\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Change is persisted', () => pm.expect(pm.response.json().data.user.department).to.eql('B.Tech Computer Science'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update my profile with a bad phone (failure)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Phone numbers are format-checked.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"not-a-phone\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -393,7 +573,7 @@
                 "items"
               ]
             },
-            "description": "Public listing endpoint. The seeded database contains 14 sample records."
+            "description": "Public listing endpoint. The seeded database contains 14 sample records. The first item's id is saved for the detail request below."
           },
           "event": [
             {
@@ -402,8 +582,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Pagination metadata is present', () => pm.expect(pm.response.json().data.pagination).to.have.property('total'));",
-                  "pm.test('At least 10 seeded items exist', () => pm.expect(pm.response.json().data.pagination.total).to.be.at.least(10));"
+                  "const body = pm.response.json();",
+                  "pm.test('Pagination metadata is present', () => pm.expect(body.data.pagination).to.have.property('total'));",
+                  "pm.test('At least 10 seeded items exist', () => pm.expect(body.data.pagination.total).to.be.at.least(10));",
+                  "pm.test('Owner contact details are hidden from anonymous callers', () => {",
+                  "  const owner = body.data.items[0].owner;",
+                  "  pm.expect(owner).to.not.have.property('email');",
+                  "  pm.expect(owner).to.not.have.property('phone');",
+                  "});",
+                  "if (body.data.items.length) pm.collectionVariables.set('itemId', body.data.items[0].id);"
                 ]
               }
             }
@@ -424,7 +611,7 @@
                 "items"
               ]
             },
-            "description": "Keyword search runs a case-insensitive regex over title, description and the exact location."
+            "description": "Case-insensitive ILIKE over title, description and the exact location."
           },
           "event": [
             {
@@ -438,6 +625,36 @@
                   "  pm.expect(items.length).to.be.above(0);",
                   "  items.forEach(i => pm.expect((i.title + i.description).toLowerCase()).to.include('charger'));",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search treats wildcards literally",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/items?q=%25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items"
+              ]
+            },
+            "description": "A '%' in the keyword must not match every listing."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('A percent sign is not a wildcard', () => pm.expect(pm.response.json().data.items).to.have.lengthOf(0));"
                 ]
               }
             }
@@ -493,7 +710,7 @@
                 "items"
               ]
             },
-            "description": "Date sorting is the custom feature: 'date_desc' / 'date_asc' order by the lost/found date, not by when it was posted."
+            "description": "Date sorting is the custom feature: it orders by when the item was lost or found, not when it was posted."
           },
           "event": [
             {
@@ -507,6 +724,65 @@
                   "  const sorted = [...dates].sort((a, b) => b - a);",
                   "  pm.expect(dates).to.eql(sorted);",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid sort value falls back safely",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/items?sort=constructor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items"
+              ]
+            },
+            "description": "A crafted sort key must not reach the SQL ORDER BY clause."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200, not a 500', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid date filter (failure)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/items?from=not-a-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items"
+              ]
+            },
+            "description": "Date filters are validated before they reach PostgreSQL."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Message explains the expected format', () => pm.expect(pm.response.json().message).to.include('YYYY-MM-DD'));"
                 ]
               }
             }
@@ -528,7 +804,7 @@
                 "{{itemId}}"
               ]
             },
-            "description": "Run 'List items' first, or paste an id from the database into the itemId variable."
+            "description": "Uses the id saved by 'List items', so this request passes on a clean run."
           },
           "event": [
             {
@@ -536,7 +812,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The requested item is returned', () => pm.expect(pm.response.json().data.item.id).to.eql(pm.collectionVariables.get('itemId')));",
+                  "pm.test('View counter is a number', () => pm.expect(pm.response.json().data.item.views).to.be.a('number'));"
                 ]
               }
             }
@@ -548,17 +826,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/items/not-a-real-id",
+              "raw": "{{baseUrl}}/api/items/not-a-uuid",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "items",
-                "not-a-real-id"
+                "not-a-uuid"
               ]
             },
-            "description": "A non-ObjectId path parameter is rejected with 400, not a 500 stack trace."
+            "description": "A path parameter that is not a UUID is rejected with 400, not a 500 stack trace."
           },
           "event": [
             {
@@ -602,6 +880,36 @@
               }
             }
           ]
+        },
+        {
+          "name": "My listings without a token (unauthorized)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/items/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items",
+                "mine"
+              ]
+            },
+            "description": "The dashboard endpoint is protected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -632,7 +940,7 @@
                 "items"
               ]
             },
-            "description": "Creates a listing owned by the logged-in user and saves its id for the update and delete requests below.",
+            "description": "Creates a listing owned by the first test user and saves its id.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Postman Test Item\",\n  \"description\": \"A test listing created from the Postman collection to verify the create endpoint.\",\n  \"category\": \"Electronics\",\n  \"location\": \"Central Library\",\n  \"type\": \"lost\",\n  \"dateLostOrFound\": \"2026-11-20\"\n}",
@@ -651,7 +959,8 @@
                 "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
-                  "pm.test('Owner is the signed-in user', () => pm.expect(body.data.item.owner.email).to.eql('abhilesh@saiuniversity.edu'));",
+                  "pm.test('Owner is the signed-in user', () => pm.expect(body.data.item.owner.email).to.eql(pm.collectionVariables.get('testEmail')));",
+                  "pm.test('Status defaults to open', () => pm.expect(body.data.item.status).to.eql('open'));",
                   "pm.collectionVariables.set('itemId', body.data.item.id);"
                 ]
               }
@@ -710,6 +1019,53 @@
           ]
         },
         {
+          "name": "Create with a non-string title (failure)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items"
+              ]
+            },
+            "description": "Values are type-checked, not coerced: an object must never become a stored title.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": {\n    \"nested\": \"object\"\n  },\n  \"description\": \"This description is long enough to be valid.\",\n  \"category\": \"Other\",\n  \"location\": \"Other\",\n  \"type\": \"lost\",\n  \"dateLostOrFound\": \"2026-11-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Create without a token (unauthorized)",
           "request": {
             "method": "POST",
@@ -729,7 +1085,7 @@
                 "items"
               ]
             },
-            "description": "Security test: anonymous users cannot create listings.",
+            "description": "Anonymous users cannot create listings.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Should not be created\",\n  \"description\": \"This request has no Authorization header and must be rejected.\",\n  \"category\": \"Other\",\n  \"location\": \"Other\",\n  \"type\": \"found\",\n  \"dateLostOrFound\": \"2026-11-01\"\n}",
@@ -850,6 +1206,164 @@
           ]
         },
         {
+          "name": "My listings (authorized)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/items/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items",
+                "mine"
+              ]
+            },
+            "description": "The dashboard listing endpoint. Every item returned belongs to the caller."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only my own items are returned', () => {",
+                  "  const email = pm.collectionVariables.get('testEmail');",
+                  "  pm.response.json().data.items.forEach(i => pm.expect(i.owner.email).to.eql(email));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Authorization rules",
+      "item": [
+        {
+          "name": "Second user creates a listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items"
+              ]
+            },
+            "description": "Creates a listing as the second user and saves its id as otherItemId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Another User's Item\",\n  \"description\": \"Owned by the second test account, used to prove cross-user access is refused.\",\n  \"category\": \"Keys\",\n  \"location\": \"Hostel Block A\",\n  \"type\": \"found\",\n  \"dateLostOrFound\": \"2026-11-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('otherItemId', pm.response.json().data.item.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete another user's listing (forbidden)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/items/{{otherItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items",
+                "{{otherItemId}}"
+              ]
+            },
+            "description": "The first user's token is valid, but the listing belongs to the second user. The server must refuse with 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Message explains the refusal', () => pm.expect(pm.response.json().message).to.include('your own'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete another user's listing without a token (unauthorized)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/items/{{otherItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "items",
+                "{{otherItemId}}"
+              ]
+            },
+            "description": "Anonymous callers cannot delete anything."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Delete my listing (authorized)",
           "request": {
             "method": "DELETE",
@@ -870,7 +1384,7 @@
                 "{{itemId}}"
               ]
             },
-            "description": "Deletes the listing created above, along with its uploaded image file if it had one."
+            "description": "Deletes the listing created in group 04."
           },
           "event": [
             {
@@ -922,10 +1436,105 @@
       ]
     },
     {
-      "name": "05 - Authorization rules",
+      "name": "06 - Images and session",
       "item": [
         {
-          "name": "My listings (authorized)",
+          "name": "Get an image with a malformed id (failure)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/not-a-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "not-a-uuid"
+              ]
+            },
+            "description": "Item photos are served from /api/images/:id; the id must be a UUID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a missing image (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/images/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "images",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": "A well-formed id with no stored image returns 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout invalidates the token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Logout bumps the account's token version, so every previously issued token stops working."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The logged-out token is rejected (unauthorized)",
           "request": {
             "method": "GET",
             "header": [
@@ -935,50 +1544,17 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/items/mine",
+              "raw": "{{baseUrl}}/api/auth/me",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "items",
-                "mine"
+                "auth",
+                "me"
               ]
             },
-            "description": "The dashboard listing endpoint. Every item returned belongs to the caller."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Only my own items are returned', () => {",
-                  "  pm.response.json().data.items.forEach(i => pm.expect(i.owner.email).to.eql('abhilesh@saiuniversity.edu'));",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "My listings without a token (unauthorized)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/items/mine",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "items",
-                "mine"
-              ]
-            },
-            "description": "Security test for the protected dashboard endpoint."
+            "description": "Proves logout actually revoked the token rather than only clearing it in the browser."
           },
           "event": [
             {
@@ -987,41 +1563,6 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 401', () => pm.response.to.have.status(401));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Delete someone else's listing (forbidden)",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/items/{{otherItemId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "items",
-                "{{otherItemId}}"
-              ]
-            },
-            "description": "Set 'otherItemId' to an item owned by another user. The server must refuse with 403 even though the token is valid."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
                 ]
               }
             }
@@ -1042,7 +1583,7 @@
                 "does-not-exist"
               ]
             },
-            "description": "Unmatched /api paths return a JSON 404 instead of falling through to the single-page frontend."
+            "description": "Unmatched /api paths return a JSON 404 instead of falling through to the frontend."
           },
           "event": [
             {

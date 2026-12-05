@@ -10,7 +10,8 @@
     "db:init": "node scripts/db-init.js",
     "seed": "node src/seed/seed.js",
     "smoke": "node scripts/smoke-test.js",
-    "test:api": "node scripts/api-test.js"
+    "test:api": "node scripts/api-test.js",
+    "admin:password": "node scripts/set-admin-password.js"
   },
   "keywords": [
     "lost-and-found",

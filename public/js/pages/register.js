@@ -1,7 +1,7 @@
 /** Registration page: creates the account and signs the user straight in. */
 
-import { authApi, setSession } from '../api.js';
-import { initLayout, isLoggedIn } from '../auth.js';
+import { authApi, clearSession, getToken, setSession } from '../api.js';
+import { initLayout } from '../auth.js';
 import { applyApiErrors, clearErrors, hideAlert, setFieldError, showAlert, toast } from '../ui.js';
 
 initLayout('register');
@@ -11,9 +11,20 @@ const formError = document.getElementById('formError');
 const submitBtn = document.getElementById('submitBtn');
 const params = new URLSearchParams(window.location.search);
 const next = params.get('next') || '/dashboard.html';
-const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard.html';
+const safeNext =
+  next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/dashboard.html';
 
-if (isLoggedIn()) window.location.replace(safeNext);
+async function redirectIfAlreadySignedIn() {
+  if (!getToken()) return;
+  try {
+    await authApi.me();
+    window.location.replace(safeNext);
+  } catch (_err) {
+    clearSession();
+  }
+}
+
+redirectIfAlreadySignedIn();
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

@@ -47,6 +47,19 @@ export async function refreshUser() {
   }
 }
 
+/**
+ * Ends the session and sends the visitor to the login page.
+ * Used whenever the API answers 401: without clearing the stored token, the
+ * login page would bounce the user straight back to the protected page and the
+ * two would loop until the browser gives up.
+ */
+export function endSession(message) {
+  clearSession();
+  const next = window.location.pathname + window.location.search;
+  const suffix = message ? `&reason=${encodeURIComponent(message)}` : '';
+  window.location.replace(`/login.html?next=${encodeURIComponent(next)}${suffix}`);
+}
+
 export async function logout() {
   await authApi.logout();
   clearSession();

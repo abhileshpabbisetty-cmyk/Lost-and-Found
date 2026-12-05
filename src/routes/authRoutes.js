@@ -18,7 +18,8 @@ const authLimiter = rateLimit({
 
 router.post('/register', authLimiter, authController.register);
 router.post('/login', authLimiter, authController.login);
-router.post('/logout', authController.logout);
+// Logout needs a valid token so the server knows whose tokens to invalidate.
+router.post('/logout', protect, authController.logout);
 
 router.get('/me', protect, authController.me);
 router.patch('/me', protect, authController.updateMe);

@@ -13,13 +13,19 @@ const userRepository = require('../repositories/userRepository');
 const itemRepository = require('../repositories/itemRepository');
 
 const DAY = 24 * 60 * 60 * 1000;
+
+// The demo credentials below are for local development only. Running this
+// against a production database would publish a known admin login, so it is
+// blocked unless the operator explicitly asks for it.
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const ALLOW_PRODUCTION_SEED = process.env.SEED_ALLOW_PRODUCTION === 'true';
 const daysAgo = (n) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
 
 const ACCOUNTS = [
   {
     name: 'Portal Admin',
     email: 'admin@saiuniversity.edu',
-    password: 'Admin@12345',
+    password: adminPassword,
     role: 'admin',
     department: 'School of Computing and Data Science',
     phone: '9000000001',
@@ -27,7 +33,7 @@ const ACCOUNTS = [
   {
     name: 'Abhilesh Pabbisetty',
     email: 'abhilesh@saiuniversity.edu',
-    password: 'Student@12345',
+    password: studentPassword,
     role: 'user',
     department: 'B.Tech Computer Science',
     phone: '9000000002',
@@ -35,7 +41,7 @@ const ACCOUNTS = [
   {
     name: 'Riya Sharma',
     email: 'riya@saiuniversity.edu',
-    password: 'Student@12345',
+    password: studentPassword,
     role: 'user',
     department: 'B.Tech Computer Science',
     phone: '9000000003',
@@ -61,6 +67,17 @@ const ITEMS = [
 
 async function seed() {
   const reset = process.argv.includes('--reset');
+
+  if (IS_PRODUCTION && !ALLOW_PRODUCTION_SEED) {
+    console.error('[seed] refused: NODE_ENV=production.');
+    console.error('       These accounts have well-known passwords.');
+    console.error('       Create the admin with: npm run admin:password');
+    console.error('       Or re-run with SEED_ALLOW_PRODUCTION=true if you really mean it.');
+    process.exit(1);
+  }
+
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@12345';
+  const studentPassword = process.env.SEED_STUDENT_PASSWORD || 'Student@12345';
 
   if (reset) {
     await db.query('delete from claims');
@@ -123,8 +140,12 @@ async function seed() {
 
   const { rows } = await db.query('select count(*)::int as total from items');
   console.log(`[seed] done. ${rows[0].total} listings in the database.`);
-  console.log('[seed] admin login:   admin@saiuniversity.edu / Admin@12345');
-  console.log('[seed] student login: abhilesh@saiuniversity.edu / Student@12345');
+  if (IS_PRODUCTION) {
+    console.log('[seed] accounts created with the passwords you supplied in SEED_*_PASSWORD.');
+  } else {
+    console.log(`[seed] admin login:   admin@saiuniversity.edu / ${adminPassword}`);
+    console.log(`[seed] student login: abhilesh@saiuniversity.edu / ${studentPassword}`);
+  }
 
   await db.close();
 }

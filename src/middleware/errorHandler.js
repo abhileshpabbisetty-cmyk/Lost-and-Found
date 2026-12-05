@@ -32,7 +32,7 @@ function errorHandler(err, req, res, _next) {
     const mapped = PG_ERRORS[err.code];
     statusCode = mapped.status;
     message = mapped.message;
-    if (err.detail) details = { database: err.detail };
+    if (err.detail && !config.isProduction) details = { database: err.detail };
   }
 
   // Malformed JSON body

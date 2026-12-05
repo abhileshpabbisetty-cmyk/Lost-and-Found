@@ -7,7 +7,8 @@
 
 const db = require('../config/db');
 
-const PUBLIC_COLUMNS = 'id, name, email, role, department, phone, is_active, created_at, updated_at';
+const PUBLIC_COLUMNS =
+  'id, name, email, role, department, phone, is_active, token_version, created_at, updated_at';
 
 /** Turns a database row into the shape the API returns. */
 function mapUser(row) {
@@ -24,26 +25,22 @@ function mapUser(row) {
   };
 }
 
-/**
- * @param {string} email
- * @param {{ withPassword?: boolean }} options
- */
-async function findByEmail(email, { withPassword = false } = {}) {
+async function findByEmail(email, { withPassword = false, runner = db } = {}) {
   const columns = withPassword ? `${PUBLIC_COLUMNS}, password_hash` : PUBLIC_COLUMNS;
-  const { rows } = await db.query(
+  const { rows } = await runner.query(
     `select ${columns} from users where lower(email) = lower($1) limit 1`,
     [email]
   );
   return rows[0] || null;
 }
 
-async function findById(id) {
-  const { rows } = await db.query(`select ${PUBLIC_COLUMNS} from users where id = $1 limit 1`, [id]);
+async function findById(id, { runner = db } = {}) {
+  const { rows } = await runner.query(`select ${PUBLIC_COLUMNS} from users where id = $1 limit 1`, [id]);
   return rows[0] || null;
 }
 
-async function create({ name, email, passwordHash, role = 'user', department = '', phone = '' }) {
-  const { rows } = await db.query(
+async function create({ name, email, passwordHash, role = 'user', department = '', phone = '' }, runner = db) {
+  const { rows } = await runner.query(
     `insert into users (name, email, password_hash, role, department, phone)
      values ($1, $2, $3, $4, $5, $6)
      returning ${PUBLIC_COLUMNS}`,
@@ -55,21 +52,21 @@ async function create({ name, email, passwordHash, role = 'user', department = '
 /** Only the three profile fields a user may change themselves. */
 const PROFILE_FIELDS = { name: 'name', department: 'department', phone: 'phone' };
 
-async function updateProfile(id, updates) {
+async function updateProfile(id, updates, runner = db) {
   const assignments = [];
   const values = [];
 
   Object.entries(updates).forEach(([field, value]) => {
     const column = PROFILE_FIELDS[field];
-    if (!column) return;
+    if (!column || value === undefined) return;
     values.push(value);
     assignments.push(`${column} = $${values.length}`);
   });
 
-  if (assignments.length === 0) return findById(id);
+  if (assignments.length === 0) return findById(id, { runner });
 
   values.push(id);
-  const { rows } = await db.query(
+  const { rows } = await runner.query(
     `update users set ${assignments.join(', ')}, updated_at = now()
      where id = $${values.length}
      returning ${PUBLIC_COLUMNS}`,
@@ -78,9 +75,40 @@ async function updateProfile(id, updates) {
   return rows[0] || null;
 }
 
-async function count() {
-  const { rows } = await db.query('select count(*)::int as total from users');
+/**
+ * Invalidates every token issued to this user so far. Called on logout, which
+ * makes "log out" mean something: a copied JWT stops working immediately
+ * instead of staying valid for its full lifetime.
+ */
+async function bumpTokenVersion(id, runner = db) {
+  const { rows } = await runner.query(
+    'update users set token_version = token_version + 1 where id = $1 returning token_version',
+    [id]
+  );
+  return rows[0] ? rows[0].token_version : null;
+}
+
+async function setPassword(id, passwordHash, runner = db) {
+  const { rows } = await runner.query(
+    `update users set password_hash = $1, token_version = token_version + 1, updated_at = now()
+     where id = $2 returning id`,
+    [passwordHash, id]
+  );
+  return rows.length > 0;
+}
+
+async function count(runner = db) {
+  const { rows } = await runner.query('select count(*)::int as total from users');
   return rows[0].total;
 }
 
-module.exports = { mapUser, findByEmail, findById, create, updateProfile, count };
+module.exports = {
+  mapUser,
+  findByEmail,
+  findById,
+  create,
+  updateProfile,
+  bumpTokenVersion,
+  setPassword,
+  count,
+};

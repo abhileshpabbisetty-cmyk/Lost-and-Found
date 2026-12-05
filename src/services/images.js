@@ -6,6 +6,9 @@
  * The upload arrives in memory (see middleware/upload.js), is written to the
  * item_images table, and is served back by GET /api/images/:id. Nothing is
  * written to the container's disk, so images survive redeploys on Render.
+ *
+ * Every function accepts an optional query runner so the image row can be
+ * written inside the same transaction as the listing it belongs to.
  */
 
 const imageRepository = require('../repositories/imageRepository');
@@ -18,13 +21,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
  * @param {string} itemId
  * @param {{ buffer: Buffer, mimetype: string, size: number }} file
  */
-async function saveForItem(itemId, file) {
-  const row = await imageRepository.create({
-    itemId,
-    mimeType: file.mimetype,
-    byteSize: file.size,
-    data: file.buffer,
-  });
+async function saveForItem(itemId, file, runner) {
+  const row = await imageRepository.create(
+    { itemId, mimeType: file.mimetype, byteSize: file.size, data: file.buffer },
+    runner
+  );
   return `${URL_PREFIX}${row.id}`;
 }
 
@@ -36,10 +37,10 @@ function idFromUrl(url) {
 }
 
 /** Best effort: a missing image must never block updating the listing. */
-async function removeByUrl(url) {
+async function removeByUrl(url, runner) {
   const id = idFromUrl(url);
   if (!id) return;
-  await imageRepository.remove(id).catch(() => {});
+  await imageRepository.remove(id, runner).catch(() => {});
 }
 
 module.exports = { saveForItem, removeByUrl, idFromUrl, URL_PREFIX };

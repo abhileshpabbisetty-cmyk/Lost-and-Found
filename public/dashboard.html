@@ -32,7 +32,7 @@
         <div class="auth-wrap" id="authGate" hidden>
           <div class="card card-pad text-center">
             <h1 class="mb-0">Please log in</h1>
-            <p class="text-muted mt-1">Your dashboard shows your own listings and claims.</p>
+            <p class="text-muted mt-1">Your dashboard shows the listings you have reported.</p>
             <a class="btn" href="/login.html?next=/dashboard.html">Log in</a>
             <a class="btn btn-ghost" href="/register.html?next=/dashboard.html">Create an account</a>
           </div>
@@ -81,7 +81,7 @@
             <div class="row-between mb-2">
               <p class="text-muted mb-0" id="listingsCount"></p>
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Your listings">
               <table class="data">
                 <caption class="visually-hidden">Your lost and found listings</caption>
                 <thead>

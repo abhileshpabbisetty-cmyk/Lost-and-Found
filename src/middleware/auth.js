@@ -4,8 +4,8 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const userRepository = require('../repositories/userRepository');
 const ApiError = require('../utils/ApiError');
-const { isUuid } = require('../utils/validators');
 const asyncHandler = require('../utils/asyncHandler');
+const { isUuid } = require('../utils/validators');
 
 function extractToken(req) {
   const header = req.headers.authorization || '';
@@ -16,7 +16,8 @@ function extractToken(req) {
 /**
  * Verifies the Bearer token, loads the matching user and attaches it to
  * req.user. The user is re-read on every request, so a deleted or deactivated
- * account is rejected immediately even if its token is still valid.
+ * account is rejected immediately, and the token version is compared so that
+ * logging out really does invalidate previously issued tokens.
  */
 const protect = asyncHandler(async (req, _res, next) => {
   const token = extractToken(req);
@@ -39,7 +40,12 @@ const protect = asyncHandler(async (req, _res, next) => {
   const row = await userRepository.findById(payload.sub);
   if (!row || !row.is_active) throw ApiError.unauthorized('Account no longer exists');
 
+  if (Number(payload.tv || 0) !== Number(row.token_version || 0)) {
+    throw ApiError.unauthorized('Session ended, please log in again');
+  }
+
   req.user = userRepository.mapUser(row);
+  req.tokenVersion = Number(row.token_version || 0);
   return next();
 });
 
@@ -52,14 +58,16 @@ const optionalAuth = asyncHandler(async (req, _res, next) => {
     const payload = jwt.verify(token, config.jwt.secret);
     if (!isUuid(payload.sub)) return next();
     const row = await userRepository.findById(payload.sub);
-    if (row && row.is_active) req.user = userRepository.mapUser(row);
+    if (!row || !row.is_active) return next();
+    if (Number(payload.tv || 0) !== Number(row.token_version || 0)) return next();
+    req.user = userRepository.mapUser(row);
   } catch (_err) {
     // An invalid token on a public route is simply ignored.
   }
   return next();
 });
 
-/** Route guard for role-restricted endpoints, e.g. the admin dashboard. */
+/** Route guard for role-restricted endpoints (used by the admin dashboard). */
 function restrictTo(...roles) {
   return function guard(req, _res, next) {
     if (!req.user) return next(ApiError.unauthorized());

@@ -1,7 +1,7 @@
 /** Login page: validates input, signs in and returns to the requested page. */
 
-import { authApi, setSession } from '../api.js';
-import { initLayout, isLoggedIn } from '../auth.js';
+import { authApi, clearSession, getToken, setSession } from '../api.js';
+import { initLayout } from '../auth.js';
 import { applyApiErrors, clearErrors, hideAlert, setFieldError, showAlert, toast } from '../ui.js';
 
 initLayout('login');
@@ -12,10 +12,36 @@ const submitBtn = document.getElementById('submitBtn');
 const params = new URLSearchParams(window.location.search);
 const next = params.get('next') || '/dashboard.html';
 
-// Only allow same-site redirects.
-const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard.html';
+// Only allow same-site redirects. A backslash is rejected too: browsers treat
+// "/\\evil.com" as protocol-relative and it would leave the site.
+const safeNext =
+  next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/dashboard.html';
 
-if (isLoggedIn()) window.location.replace(safeNext);
+const reason = params.get('reason');
+if (reason) showAlert(formError, reason);
+
+// Keep the destination when the visitor switches to "create an account".
+const registerLink = document.getElementById('registerLink');
+if (registerLink && params.get('next')) {
+  registerLink.href = `/register.html?next=${encodeURIComponent(safeNext)}`;
+}
+
+/**
+ * A stored token is not proof of a session: it may be expired, revoked or from
+ * a deleted account. Check it before redirecting, otherwise this page and the
+ * protected one ping-pong forever.
+ */
+async function redirectIfAlreadySignedIn() {
+  if (!getToken()) return;
+  try {
+    await authApi.me();
+    window.location.replace(safeNext);
+  } catch (_err) {
+    clearSession();
+  }
+}
+
+redirectIfAlreadySignedIn();
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

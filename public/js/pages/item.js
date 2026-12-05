@@ -1,7 +1,7 @@
 /** Item detail page: full listing, owner card and owner/admin actions. */
 
 import { itemsApi } from '../api.js';
-import { currentUser, initLayout } from '../auth.js';
+import { currentUser, endSession, initLayout } from '../auth.js';
 import {
   emptyState,
   esc,
@@ -107,6 +107,7 @@ function renderItem(item) {
         toast('Listing deleted');
         window.location.href = '/dashboard.html';
       } catch (err) {
+        if (err.status === 401) return endSession('Your session ended. Please log in again.');
         deleteBtn.disabled = false;
         deleteBtn.textContent = 'Delete listing';
         toast(err.message, 'error');

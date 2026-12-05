@@ -121,18 +121,22 @@ export function emptyState({ title, message, actionHref, actionLabel }) {
     </div>`;
 }
 
-let toastTimer = null;
-
 export function toast(message, type = 'success') {
   const host = document.getElementById('toastHost');
   if (!host) return;
+
   const el = document.createElement('div');
   el.className = `toast${type === 'error' ? ' is-error' : ''}`;
   el.setAttribute('role', 'status');
   el.textContent = message;
   host.appendChild(el);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), 4000);
+
+  // Each toast owns its timer: a shared one meant every toast after the first
+  // stayed on screen forever.
+  setTimeout(() => el.remove(), 4000);
+
+  // Never stack more than three.
+  while (host.children.length > 3) host.firstElementChild.remove();
 }
 
 /** Shows a message in a page-level alert box. */
@@ -160,10 +164,24 @@ export function clearErrors(form) {
 
 /** Puts a message under a specific field, keyed by its name. */
 export function setFieldError(form, field, message) {
-  const holder = form.querySelector(`#error-${field}`);
+  // CSS.escape: the key comes from the server and must not be able to break
+  // out of the selector.
+  const safe = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(field) : field;
+
+  const holder = form.querySelector(`#error-${safe}`);
   if (holder) holder.textContent = message;
-  const input = form.querySelector(`[name="${field}"]`);
-  if (input) input.setAttribute('aria-invalid', 'true');
+
+  const input = form.querySelector(`[name="${safe}"]`);
+  if (!input) return;
+
+  input.setAttribute('aria-invalid', 'true');
+  // Associate the message with the input so screen readers announce it.
+  if (holder) {
+    if (!holder.id) holder.id = `error-${field}`;
+    const describedBy = new Set((input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    describedBy.add(holder.id);
+    input.setAttribute('aria-describedby', Array.from(describedBy).join(' '));
+  }
 }
 
 /** Maps a validation-error object from the API onto the form fields. */

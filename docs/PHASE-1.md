@@ -26,8 +26,8 @@ register, log in, post a listing, find it again, and manage it.
 
 **Supporting material**
 
-- 27-request Postman collection with automated assertions.
-- End-to-end API test: 98 checks against an in-memory PostgreSQL, no server required.
+- 40-request Postman collection with automated assertions, self-contained and re-runnable.
+- End-to-end API test: 111 checks against an in-memory PostgreSQL, no server required.
 - Smoke test covering 23 route, validation and security checks.
 - Render blueprint (`render.yaml`) and a step-by-step deployment guide.
 - This document and the project README.
@@ -78,7 +78,7 @@ Defined in `src/db/schema.sql`. Constraints are enforced by the database as well
 | `type` | text | `lost` or `found` |
 | `date_lost_or_found` | date | cannot be in the future |
 | `status` | text | `open`, `claimed`, `returned`, `closed` |
-| `image_url` | text | Supabase Storage public URL |
+| `image_url` | text | `/api/images/<id>`, served from the `item_images` table |
 | `contact_info` | text | optional handover note |
 | `views` | integer | incremented on each detail view |
 
@@ -123,9 +123,13 @@ the dashboard does not have to aggregate in JavaScript.
   rejections reach it.
 - **SQL**: every statement lives in `src/repositories/` and uses `$1` placeholders. Controllers never
   build SQL; repositories never touch `req`/`res`.
-- **Responses**: always `{ success, message, data }` on the way out; the frontend's `apiFetch`
-  unwraps `data` and throws an `ApiError` with `status` and field `details` on failure.
+- **Responses**: successful responses are `{ success, message, data }`; errors are
+  `{ success: false, message, errors? }`. A few success responses omit `message` (for example the
+  list endpoints). The frontend's `apiFetch` unwraps `data` and throws an `ApiError` carrying
+  `status` and field `details` on failure.
 - **Vocabulary**: add a category or campus building in `src/constants.js` only — the API, validation
   and both frontend dropdowns read from `/api/meta/options`.
-- **Authorization**: `protect` for "must be logged in", `restrictTo('admin')` for role checks,
-  `optionalAuth` when a public route shows extra detail to signed-in users.
+- **Authorization**: `protect` for "must be logged in", `optionalAuth` when a public route shows
+  extra detail to signed-in users (the item list reveals owner contact details only to signed-in
+  callers), and `restrictTo('admin')` for role checks — wired up but not yet attached to a route,
+  because the admin endpoints arrive with the admin dashboard in Phase 2.

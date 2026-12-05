@@ -26,7 +26,7 @@ Built for the **Web Technology and Internet Programming** individual project
 | Claim management (submit / review / approve / reject) | Table created; routes in Phase 2 | Phase 2 |
 | Admin dashboard with statistics | In Phase 2 | Phase 2 |
 | 10+ sample records | `src/seed/seed.js` (14 listings) | Done |
-| Postman test suite | `postman/Campus-Lost-and-Found.postman_collection.json` (27 requests) | Done |
+| Postman test suite | `postman/Campus-Lost-and-Found.postman_collection.json` (40 requests) | Done |
 
 ## 2. Technology stack
 
@@ -82,7 +82,7 @@ campus-lost-and-found/
 │       └── pages/               # one module per page
 ├── scripts/
 │   ├── db-init.js               # applies src/db/schema.sql
-│   ├── api-test.js              # 98 end-to-end API checks against in-memory Postgres
+│   ├── api-test.js              # 111 end-to-end API checks against in-memory Postgres
 │   └── smoke-test.js            # 23 route, validation and security checks
 ├── postman/                     # Postman collection with assertions
 └── docs/
@@ -101,7 +101,7 @@ npm install
 
 # 2. configure the environment
 cp .env.example .env
-#    then set DATABASE_URL (and the Supabase Storage values if you want uploads)
+#    then set DATABASE_URL and JWT_SECRET; item photos need no extra service
 
 # 3. create the tables
 npm run db:init
@@ -139,6 +139,9 @@ Open <http://localhost:5000>. Check the database link with
 | `DB_SSL` | no | Force TLS on/off; auto-detected from the host |
 | `JWT_EXPIRES_IN` | no | Token lifetime, default `7d` |
 | `CORS_ORIGIN` | no | Comma-separated allowed browser origins |
+| `PG_POOL_MAX` | no | PostgreSQL pool size, default `10` |
+| `TRUST_PROXY_HOPS` | no | Reverse proxies in front of the app; `1` on Render, `0` locally |
+| `APP_TIMEZONE` | no | Timezone for "today" when validating dates, default `Asia/Kolkata` |
 | `MAX_UPLOAD_MB` | no | Maximum image size, default `2` |
 
 ## 5. Deploy
@@ -232,7 +235,7 @@ curl -X POST https://your-app.onrender.com/api/items \
 
 ## 7. Database design
 
-Three tables, defined in [`src/db/schema.sql`](src/db/schema.sql):
+Four tables, defined in [`src/db/schema.sql`](src/db/schema.sql):
 
 **`users`** — `id` (uuid), `name`, `email` (unique, case-insensitive index on `lower(email)`),
 `password_hash`, `role` (`user` / `admin`), `department`, `phone`, `is_active`, timestamps.
@@ -246,15 +249,18 @@ Indexes on `(type, status, created_at desc)`, `category`, `location`, `owner_id`
 **`item_images`** — `id`, `item_id` → items (cascade delete), `mime_type`, `byte_size`,
 `data` (`bytea`), timestamps. Photos live here rather than on disk, because a deployed
 container's filesystem is wiped on every redeploy. The blob sits in its own table so listing
-queries never drag image bytes along with them; uploads are capped at 2 MB and served from
+queries never drag image bytes along with them. The application caps uploads at `MAX_UPLOAD_MB`
+(2 MB by default) and the column allows up to 5 MB of headroom; photos are served from
 `GET /api/images/:id` with a one-year immutable cache header.
 
 **`claims`** — `id`, `item_id`, `claimant_id`, `message`, `proof`, `status`
 (`pending` / `approved` / `rejected`), reviewer fields, timestamps, with a unique constraint on
 `(item_id, claimant_id)` so one person cannot claim the same item twice. The workflow ships in Phase 2.
 
-Constraints are enforced twice: by the application (friendly field-level errors) and by the database
-(`check` constraints, foreign keys, unique indexes).
+Constraints are enforced at both layers, though not identically: the database enforces lengths,
+enums, foreign keys and uniqueness for every column, while the *allowed values* of `category` and
+`location` and the "no future dates" rule are enforced by the application only, because they come
+from `src/constants.js` and would otherwise need a migration every time the list changes.
 
 Row Level Security is intentionally not used: the API connects as the database owner and authorises
 every request in Express, so RLS would add a second, redundant layer. If you ever expose Supabase's
@@ -271,9 +277,10 @@ exposed in the browse page's "Sort by" dropdown.
 ## 9. Security measures
 
 - Passwords hashed with bcrypt (10 salt rounds); `password_hash` is never selected into an API response.
-- JWT Bearer auth with a 7-day expiry; every protected route re-reads the user from the database, so a deleted or deactivated account is rejected at once.
+- JWT Bearer auth with a 7-day expiry; every protected route re-reads the user from the database, so a deleted or deactivated account is rejected at once. Logging out bumps a per-user token version, which revokes every token issued before it.
+- Item photos and listings are written in one transaction, so a failed upload cannot leave a half-created listing behind.
 - Owner-or-admin authorization on update and delete; the admin role cannot be self-assigned through registration.
-- Rate limiting on `/api/auth/*` (30 requests per 15 minutes per IP).
+- Rate limiting on `/api/auth/*` (30 requests per 15 minutes per IP) and on listing creation (30 per hour).
 - Every SQL statement is parameterised (`$1`, `$2`, …); sort and filter values are whitelisted with `hasOwnProperty` checks, so neither user input nor the prototype chain can reach an `ORDER BY` clause.
 - Cross-origin requests are refused unless the origin is the app's own or listed in `CORS_ORIGIN`; same-origin requests are always allowed, because browsers send an `Origin` header on every non-GET call.
 - Date-range filters are validated before reaching PostgreSQL, so a malformed `from`/`to` returns 400 rather than a database error.
@@ -285,7 +292,7 @@ exposed in the browse page's "Sort by" dropdown.
 ## 10. Testing
 
 ```bash
-npm run test:api   # 98 end-to-end API checks
+npm run test:api   # 111 end-to-end API checks
 npm run smoke      # 23 route, validation and security checks
 ```
 
@@ -303,7 +310,7 @@ handled, and every protected route returns 401 without a token.
 
 For the manual demonstration, import
 `postman/Campus-Lost-and-Found.postman_collection.json` into Postman, set `baseUrl`, run
-**Login (success)** once to capture the token, then run the collection — 27 requests with assertions.
+**Login (success)** once to capture the token, then run the collection — 40 requests with assertions, self-contained and re-runnable.
 
 ## 11. AI assistance disclosure
 

@@ -26,6 +26,9 @@ const LABELS = {
 const state = { ...DEFAULTS, ...getQuery() };
 if (!state.sort) state.sort = 'newest';
 
+// Guards against an older, slower response painting over a newer one.
+let requestId = 0;
+
 /** Reads the current filter form into the state object. */
 function readForm() {
   const data = new FormData(form);
@@ -112,6 +115,7 @@ function renderPagination(pagination) {
 }
 
 async function load() {
+  const current = (requestId += 1);
   grid.setAttribute('aria-busy', 'true');
   grid.innerHTML = skeletonCards(6);
   countEl.textContent = 'Loading listings...';
@@ -120,6 +124,7 @@ async function load() {
 
   try {
     const data = await itemsApi.list({ ...state, limit: 12 });
+    if (current !== requestId) return; // a newer request already won
     grid.setAttribute('aria-busy', 'false');
 
     const { total, page } = data.pagination;
@@ -141,6 +146,7 @@ async function load() {
 
     renderPagination(data.pagination);
   } catch (err) {
+    if (current !== requestId) return;
     grid.setAttribute('aria-busy', 'false');
     countEl.textContent = 'Could not load listings';
     grid.innerHTML = emptyState({ title: 'Something went wrong', message: err.message });
@@ -160,6 +166,18 @@ document.getElementById('resetFilters').addEventListener('click', () => {
     readForm();
     load();
   }, 0);
+});
+
+// Back/forward should re-read the filters from the URL rather than showing
+// whatever was rendered before.
+window.addEventListener('popstate', () => {
+  const params = getQuery();
+  Object.keys(DEFAULTS).forEach((key) => {
+    state[key] = params[key] || DEFAULTS[key];
+  });
+  if (!state.sort) state.sort = 'newest';
+  applyStateToForm();
+  load();
 });
 
 async function boot() {

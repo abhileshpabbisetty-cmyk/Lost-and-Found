@@ -68,16 +68,30 @@ Without the Blueprint, the manual equivalent is: **New + → Web Service**, buil
 command `npm install`, start command `npm start`, health check path
 `/api/health`, then add the same two environment variables.
 
-## Step 5 — Seed the demo data
+## Step 5 — Create the admin account and sample data
 
-The database is empty after deployment, so add the demo accounts and the 14
-sample listings once. Either:
+The seed script deliberately refuses to run with `NODE_ENV=production`, because
+its demo passwords are published in this repository. Create the admin account
+with a password only you know:
 
-- **From your machine**: put the production `DATABASE_URL` in `.env` and run
-  `npm run seed`; or
-- **From Render**: open the service → **Shell** → `npm run seed`.
+```bash
+ADMIN_EMAIL=admin@saiuniversity.edu ADMIN_PASSWORD='choose-a-long-password' npm run admin:password
+```
 
-Both are idempotent, so running them twice will not duplicate anything.
+Run it from your machine with the production `DATABASE_URL` in `.env`, or from
+Render's **Shell**.
+
+If you also want the 14 sample listings for the demonstration, run the seed from
+your machine while `NODE_ENV` is unset (it is a development run that happens to
+point at the production database):
+
+```bash
+npm run seed
+```
+
+Either way the script is idempotent: running it twice will not duplicate
+anything. To rotate the admin password later, run `npm run admin:password`
+again — it also invalidates every existing token for that account.
 
 ## Step 6 — Verify
 
@@ -101,6 +115,7 @@ On your deployed URL:
 | `self-signed certificate in certificate chain` | Set `DB_SSL=true` (already set by `render.yaml`). |
 | `relation "users" does not exist` | Step 3 did not run against this database. |
 | Upload fails with `request entity too large` | The image is over `MAX_UPLOAD_MB` (default 2 MB). |
+| Rate limiting triggers for everyone at once | `TRUST_PROXY_HOPS` is 0 behind a proxy, so all traffic looks like one IP. `render.yaml` sets it to 1. |
 | First request after idle takes ~30 s | Expected on Render's free plan: the service sleeps after 15 minutes of inactivity. |
 | Seeded images are missing | The 14 sample listings have no photos by design; photos start with the first upload. |
 
@@ -122,5 +137,6 @@ rest of the app is unchanged.
 - [ ] `DATABASE_URL` uses the pooler and the password is URL-encoded
 - [ ] `.env` is **not** committed (it is in `.gitignore`)
 - [ ] `/api/health/db` returns `database: up`
-- [ ] Seed data loaded, admin login works
+- [ ] Admin account created with `npm run admin:password`, not the seeded demo password
+- [ ] Sample data loaded, admin login works
 - [ ] One listing with a photo posted and displaying correctly

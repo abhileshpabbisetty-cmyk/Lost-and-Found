@@ -60,11 +60,22 @@ async function loadRecent() {
   }
 }
 
-// The hero form uses method="get"; this just stops an empty keyword from
-// adding a useless ?q= to the browse URL.
+// Build the browse URL here instead of disabling the keyword input: a disabled
+// input stays disabled when the user comes back with the Back button.
 document.getElementById('heroSearch')?.addEventListener('submit', (event) => {
-  const keyword = event.currentTarget.querySelector('#heroKeyword');
-  if (keyword && !keyword.value.trim()) keyword.disabled = true;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const params = new URLSearchParams();
+  const keyword = form.querySelector('#heroKeyword').value.trim();
+  const category = form.querySelector('#heroCategory').value;
+  const type = form.querySelector('#heroType').value;
+
+  if (keyword) params.set('q', keyword);
+  if (category) params.set('category', category);
+  if (type) params.set('type', type);
+
+  const qs = params.toString();
+  window.location.href = qs ? `/browse.html?${qs}` : '/browse.html';
 });
 
 loadCategories();

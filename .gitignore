@@ -1,11 +1,10 @@
 # dependencies
 node_modules/
-package-lock.json.bak
 
-# environment
+# environment files - never commit secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # logs
 logs/

@@ -24,7 +24,10 @@ router.get('/health/db', async (_req, res) => {
     const now = await db.ping();
     res.json({ success: true, data: { database: 'up', time: now } });
   } catch (err) {
-    res.status(503).json({ success: false, message: `Database unavailable: ${err.message}` });
+    // Log the detail, return a generic message: this endpoint is public.
+    // eslint-disable-next-line no-console
+    console.error('[health] database check failed:', err.message);
+    res.status(503).json({ success: false, message: 'Database unavailable' });
   }
 });
 

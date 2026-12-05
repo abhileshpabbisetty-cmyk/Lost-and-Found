@@ -24,6 +24,12 @@ services:
         value: 7d
       - key: MAX_UPLOAD_MB
         value: "2"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: PG_POOL_MAX
+        value: "10"
       # ---- secrets: filled in the Render dashboard, never committed ----
       - key: DATABASE_URL
         sync: false

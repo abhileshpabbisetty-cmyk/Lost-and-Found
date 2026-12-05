@@ -68,6 +68,23 @@ async function main() {
   db.ping = async () => (await pool.query('select now() as now')).rows[0].now;
   db.close = async () => pool.end();
 
+  // The app opens real transactions through pool.connect(); pg-mem supports
+  // BEGIN/COMMIT, so the same logic runs here unchanged.
+  db.withTransaction = async (work) => {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const result = await work({ query: (text, params = []) => client.query(text, params) });
+      await client.query('commit');
+      return result;
+    } catch (err) {
+      await client.query('rollback').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  };
+
   const schema = fs.readFileSync(path.join(__dirname, '..', 'src', 'db', 'schema.sql'), 'utf8');
   await pool.query(schema);
   console.log('[setup] schema applied to in-memory Postgres');
@@ -472,9 +489,21 @@ async function main() {
   const meAfter = await api('GET', '/api/auth/me', { token: studentToken });
   check('role cannot be escalated through the profile endpoint', meAfter.body?.data?.user?.role === 'user');
 
-  // Logout is explicit and idempotent.
-  const logout = await api('POST', '/api/auth/logout');
-  check('POST /api/auth/logout returns 200', logout.status === 200);
+  // Logout requires a token and invalidates it.
+  const logoutUser = await api('POST', '/api/auth/register', {
+    body: { name: 'Logout Tester', email: 'logout@test.edu', password: 'Password@123' },
+  });
+  const logoutToken = logoutUser.body?.data?.token;
+  check('logout account created', Boolean(logoutToken));
+
+  const logoutNoToken = await api('POST', '/api/auth/logout');
+  check('logout without a token returns 401', logoutNoToken.status === 401, `got ${logoutNoToken.status}`);
+
+  const logout = await api('POST', '/api/auth/logout', { token: logoutToken });
+  check('POST /api/auth/logout returns 200', logout.status === 200, `got ${logout.status}`);
+
+  const afterLogout = await api('GET', '/api/auth/me', { token: logoutToken });
+  check('the logged-out token stops working', afterLogout.status === 401, `got ${afterLogout.status}`);
 
   // Public listing still works with a broken token attached (optionalAuth).
   const optional = await api('GET', '/api/items', { token: 'garbage.token.value' });
@@ -509,6 +538,53 @@ async function main() {
     headers: { Origin: selfOrigin, 'Access-Control-Request-Method': 'POST' },
   });
   check('preflight from the app origin returns 204', preflight.status === 204, `got ${preflight.status}`);
+
+  // Contact details are not published to anonymous visitors.
+  const anonList = await api('GET', '/api/items');
+  const anonOwner = anonList.body?.data?.items?.[0]?.owner || {};
+  check('anonymous listings hide the owner email', anonOwner.email === undefined);
+  check('anonymous listings hide the owner phone', anonOwner.phone === undefined);
+  check('anonymous listings still show the owner name', typeof anonOwner.name === 'string');
+
+  const authList = await api('GET', '/api/items', { token: studentToken });
+  const authOwner = authList.body?.data?.items?.[0]?.owner || {};
+  check('signed-in listings include the owner email', typeof authOwner.email === 'string');
+
+  // Non-string values must be rejected, not coerced into "[object Object]".
+  const objectTitle = await api('POST', '/api/items', {
+    token: studentToken,
+    body: { title: { evil: true }, description: 'This description is long enough to pass.', category: 'Other', location: 'Other', type: 'lost', dateLostOrFound: today },
+  });
+  check('an object as the title returns 400', objectTitle.status === 400, `got ${objectTitle.status}`);
+
+  const arrayType = await api('POST', '/api/items', {
+    token: studentToken,
+    body: { title: 'Valid title here', description: 'This description is long enough to pass.', category: 'Other', location: 'Other', type: ['lost'], dateLostOrFound: today },
+  });
+  check('an array as the type returns 400', arrayType.status === 400, `got ${arrayType.status}`);
+
+  // Profile field limits.
+  const longDepartment = await api('PATCH', '/api/auth/me', { token: studentToken, body: { department: 'x'.repeat(120) } });
+  check('an over-long department returns 400', longDepartment.status === 400, `got ${longDepartment.status}`);
+
+  const badPhone = await api('PATCH', '/api/auth/me', { token: studentToken, body: { phone: 'not-a-phone' } });
+  check('an invalid phone number returns 400', badPhone.status === 400, `got ${badPhone.status}`);
+
+  // An empty file must not create an image row.
+  const emptyForm = new FormData();
+  emptyForm.append('title', 'Empty image listing');
+  emptyForm.append('description', 'A listing whose image upload is an empty file.');
+  emptyForm.append('category', 'Other');
+  emptyForm.append('location', 'Other');
+  emptyForm.append('type', 'lost');
+  emptyForm.append('dateLostOrFound', today);
+  emptyForm.append('image', new Blob([], { type: 'image/png' }), 'empty.png');
+  const emptyImage = await api('POST', '/api/items', { token: studentToken, form: emptyForm });
+  check('an empty image is rejected', emptyImage.status === 400, `got ${emptyImage.status}`);
+
+  // A page number beyond the cap must not build a giant OFFSET.
+  const hugePage = await api('GET', '/api/items?page=999999999');
+  check('an absurd page number is clamped', hugePage.status === 200 && hugePage.body?.data?.pagination?.page === 1000, `got ${hugePage.body?.data?.pagination?.page}`);
 
   // ---------------------------------------------------------------------
   // 7. Miscellaneous

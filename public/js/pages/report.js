@@ -4,7 +4,7 @@
  */
 
 import { itemsApi, metaApi } from '../api.js';
-import { currentUser, initLayout, isLoggedIn, redirectToLogin } from '../auth.js';
+import { currentUser, endSession, initLayout, isLoggedIn } from '../auth.js';
 import {
   applyApiErrors,
   clearErrors,
@@ -33,17 +33,16 @@ const params = new URLSearchParams(window.location.search);
 const editId = params.get('id');
 const isEdit = Boolean(editId);
 
-/** Formats a date as yyyy-mm-dd using local time (toISOString would shift the day in IST). */
+/** Formats a date as yyyy-mm-dd from its local parts (never via UTC). */
 function toDateInputValue(value) {
   const date = new Date(value);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function todayISO() {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
+  return toDateInputValue(new Date());
 }
 
 /** Client-side checks mirror the server rules so feedback is instant. */
@@ -64,7 +63,9 @@ function validate() {
   if (!category) errors.category = 'Choose a category';
   if (!location) errors.location = 'Choose a campus location';
   if (!date) errors.dateLostOrFound = 'Pick the date';
-  else if (new Date(date) > new Date()) errors.dateLostOrFound = 'The date cannot be in the future';
+  // Compare as strings: parsing 'YYYY-MM-DD' gives UTC midnight, which is
+  // already "in the future" for a user a few hours behind UTC.
+  else if (date > todayISO()) errors.dateLostOrFound = 'The date cannot be in the future';
 
   const file = imageInput.files && imageInput.files[0];
   if (file) {
@@ -122,6 +123,15 @@ async function prefillForEdit() {
 
   descCount.textContent = String(item.description.length);
 
+  // Status only makes sense on an existing listing.
+  const statusField = document.getElementById('statusField');
+  const statusSelect = document.getElementById('status');
+  if (statusField && statusSelect) {
+    statusField.hidden = false;
+    statusSelect.disabled = false;
+    statusSelect.value = item.status;
+  }
+
   if (item.imageUrl) {
     imagePreview.src = item.imageUrl;
     imagePreview.hidden = false;
@@ -140,12 +150,16 @@ async function handleSubmit(event) {
   const data = new FormData(form);
   // The server reads `type` from the radio group; FormData already has it.
   if (!data.get('type')) data.set('type', 'lost');
+  // On create the status field is disabled, so it is not submitted and the
+  // server applies its default.
+  if (!isEdit) data.delete('status');
 
   try {
     const result = isEdit ? await itemsApi.update(editId, data) : await itemsApi.create(data);
     toast(isEdit ? 'Listing updated' : 'Listing published');
     window.location.href = `/item.html?id=${encodeURIComponent(result.item.id)}`;
   } catch (err) {
+    if (err.status === 401) return endSession('Your session ended. Please log in again.');
     submitBtn.disabled = false;
     submitBtn.textContent = isEdit ? 'Save changes' : 'Publish listing';
 
@@ -178,6 +192,15 @@ async function boot() {
   if (!isLoggedIn()) {
     gate.hidden = false;
     panel.hidden = true;
+    // Keep the listing being edited in the round trip through the login page.
+    if (isEdit) {
+      const target = `/report.html?id=${encodeURIComponent(editId)}`;
+      gate.querySelectorAll('a[href^="/login.html"], a[href^="/register.html"]').forEach((link) => {
+        const url = new URL(link.getAttribute('href'), window.location.origin);
+        url.searchParams.set('next', target);
+        link.href = url.pathname + url.search;
+      });
+    }
     return;
   }
 
@@ -185,7 +208,15 @@ async function boot() {
   panel.hidden = false;
 
   document.getElementById('dateLostOrFound').max = todayISO();
-  if (!isEdit) document.getElementById('dateLostOrFound').value = todayISO();
+  if (!isEdit) {
+    document.getElementById('dateLostOrFound').value = todayISO();
+    const statusField = document.getElementById('statusField');
+    const statusSelect = document.getElementById('status');
+    if (statusField && statusSelect) {
+      statusField.hidden = true;
+      statusSelect.disabled = true;
+    }
+  }
 
   wirePreview();
   wireCharCount();
@@ -199,7 +230,7 @@ async function boot() {
     if (isEdit) await prefillForEdit();
   } catch (err) {
     if (err.status === 401) {
-      redirectToLogin();
+      endSession('Your session ended. Please log in again.');
       return;
     }
     showAlert(formError, err.message);
