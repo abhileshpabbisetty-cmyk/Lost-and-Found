@@ -1,11 +1,5 @@
 'use strict';
 
-/**
- * Shared vocabulary used by the API, the database schema and the frontend.
- * Keeping it in one file means a new category or building only has to be
- * added in a single place.
- */
-
 const CATEGORIES = [
   'Electronics',
   'Books & Notes',

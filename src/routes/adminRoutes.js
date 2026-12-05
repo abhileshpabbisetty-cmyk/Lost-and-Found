@@ -6,7 +6,6 @@ const { protect, restrictTo } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Every route below requires a signed-in admin.
 router.use(protect, restrictTo('admin'));
 
 router.get('/stats', adminController.getStats);

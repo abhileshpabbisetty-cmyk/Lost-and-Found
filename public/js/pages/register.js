@@ -1,5 +1,3 @@
-/** Registration page: creates the account and signs the user straight in. */
-
 import { authApi, clearSession, getToken, setSession } from '../api.js';
 import { initLayout } from '../auth.js';
 import { applyApiErrors, clearErrors, hideAlert, setFieldError, showAlert, toast } from '../ui.js';

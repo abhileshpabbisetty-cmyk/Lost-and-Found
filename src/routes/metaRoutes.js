@@ -12,11 +12,6 @@ const {
 
 const router = express.Router();
 
-/**
- * GET /api/meta/options
- * The frontend builds its dropdowns from this, so a new category or campus
- * building only has to be added to src/constants.js.
- */
 router.get('/options', (_req, res) => {
   res.json({
     success: true,

@@ -19,12 +19,6 @@ function signToken(user) {
   );
 }
 
-/**
- * POST /api/auth/register
- * Creates an account and returns a token. The role is always 'user': admin
- * accounts come from the seed script, so nobody can register into the admin
- * dashboard.
- */
 const register = asyncHandler(async (req, res) => {
   const { name, email, password } = validateRegister(req.body || {});
 
@@ -42,11 +36,6 @@ const register = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * POST /api/auth/login
- * One generic failure message, so the endpoint cannot be used to discover
- * which email addresses are registered.
- */
 const login = asyncHandler(async (req, res) => {
   const { email, password } = validateLogin(req.body || {});
 
@@ -67,22 +56,15 @@ const login = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * POST /api/auth/logout - protected.
- * Bumps the user's token version, which invalidates every token issued so far.
- * Without this a copied JWT would keep working for its full lifetime.
- */
 const logout = asyncHandler(async (req, res) => {
   await userRepository.bumpTokenVersion(req.user.id);
   res.json({ success: true, message: 'Logged out' });
 });
 
-/** GET /api/auth/me */
 const me = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { user: req.user } });
 });
 
-/** PATCH /api/auth/me - name, department and phone only. */
 const updateMe = asyncHandler(async (req, res) => {
   const body = req.body || {};
   const errors = {};

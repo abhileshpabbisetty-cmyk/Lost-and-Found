@@ -18,7 +18,6 @@ const {
 const MAX_PAGE_SIZE = 50;
 const MAX_PAGE = 1000;
 
-/** Rejects a malformed id before it ever reaches PostgreSQL. */
 function assertItemId(id) {
   if (!isUuid(id)) throw ApiError.badRequest('Invalid item id');
   return id;
@@ -32,7 +31,6 @@ function parsePagination(query) {
   return { page, limit };
 }
 
-/** Keeps only known filter values, so junk in the query string is ignored. */
 function parseFilters(query) {
   const filters = {};
   if (typeof query.q === 'string' && query.q.trim()) {
@@ -45,7 +43,6 @@ function parseFilters(query) {
   if (LISTING_TYPES.includes(query.type)) filters.type = query.type;
   if (ITEM_STATUSES.includes(query.status)) filters.status = query.status;
 
-  // A date range is optional, but if one is supplied it must be a real date.
   ['from', 'to'].forEach((field) => {
     if (!query[field]) return;
     if (!isIsoDate(query[field])) {
@@ -57,7 +54,6 @@ function parseFilters(query) {
   return filters;
 }
 
-/** GET /api/items - public, paginated, searchable. */
 const listItems = asyncHandler(async (req, res) => {
   const filters = parseFilters(req.query);
   const { page, limit } = parsePagination(req.query);
@@ -89,7 +85,6 @@ const listItems = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/items/mine - the signed-in user's own listings. */
 const listMyItems = asyncHandler(async (req, res) => {
   const { page, limit } = parsePagination(req.query);
   const offset = (page - 1) * limit;
@@ -109,10 +104,6 @@ const listMyItems = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * GET /api/items/:id
- * Counts a view, except when the owner is looking at their own listing.
- */
 const getItem = asyncHandler(async (req, res) => {
   const id = assertItemId(req.params.id);
   const includeContact = Boolean(req.user);
@@ -122,17 +113,12 @@ const getItem = asyncHandler(async (req, res) => {
     excludeOwner: req.user ? req.user.id : null,
   });
 
-  // The owner's own view is excluded above, so fall back to a plain read.
   if (!item) item = await itemRepository.findById(id, { includeContact });
   if (!item) throw ApiError.notFound('Item not found');
 
   res.json({ success: true, data: { item } });
 });
 
-/**
- * Validates a create/update payload. Non-string values are rejected rather
- * than coerced, so an object or a number can never become a stored title.
- */
 function validateItemPayload(body, { partial = false } = {}) {
   const errors = {};
   const payload = {};
@@ -180,8 +166,7 @@ function validateItemPayload(body, { partial = false } = {}) {
       if (typeof raw !== 'string' || !isIsoDate(raw)) {
         errors.dateLostOrFound = 'Enter the date as YYYY-MM-DD';
       } else if (raw > todayInTimeZone(config.timeZone)) {
-        // Compared as strings in the user's timezone: a UTC comparison would
-        // reject today's date for the first 5h30m of every IST day.
+
         errors.dateLostOrFound = 'Date cannot be in the future';
       } else {
         payload.dateLostOrFound = raw;
@@ -203,7 +188,7 @@ function validateItemPayload(body, { partial = false } = {}) {
       if (contact !== undefined) payload.contactInfo = contact;
     }
   } catch (err) {
-    // readString throws a 400 with its own field error; merge it and continue.
+
     if (err.details && typeof err.details === 'object') Object.assign(errors, err.details);
     else throw err;
   }
@@ -212,7 +197,6 @@ function validateItemPayload(body, { partial = false } = {}) {
   return payload;
 }
 
-/** POST /api/items - protected. JSON or multipart/form-data with an image. */
 const createItem = asyncHandler(async (req, res) => {
   const payload = validateItemPayload(req.body || {});
 
@@ -220,8 +204,6 @@ const createItem = asyncHandler(async (req, res) => {
     throw ApiError.badRequest('The uploaded image is empty');
   }
 
-  // One transaction: either the listing and its photo both exist, or neither
-  // does. Without this a failed upload left a phantom listing behind.
   const item = await db.withTransaction(async (tx) => {
     const created = await itemRepository.create(payload, req.user.id, tx);
     if (!req.file) return created;
@@ -232,7 +214,6 @@ const createItem = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, message: 'Listing created', data: { item } });
 });
 
-/** PATCH /api/items/:id - owner or admin only. */
 const updateItem = asyncHandler(async (req, res) => {
   const id = assertItemId(req.params.id);
 
@@ -267,7 +248,6 @@ const updateItem = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Listing updated', data: { item } });
 });
 
-/** DELETE /api/items/:id - owner or admin only. */
 const deleteItem = asyncHandler(async (req, res) => {
   const id = assertItemId(req.params.id);
 
@@ -279,7 +259,6 @@ const deleteItem = asyncHandler(async (req, res) => {
     throw ApiError.forbidden('You can only delete your own listings');
   }
 
-  // The image row is removed automatically by ON DELETE CASCADE.
   await itemRepository.remove(id);
 
   res.json({ success: true, message: 'Listing deleted' });

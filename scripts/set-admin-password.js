@@ -1,22 +1,12 @@
 'use strict';
 
-/**
- * Sets a new password for an account and invalidates every existing token for
- * it. Use this against a deployed database instead of shipping a known
- * password in the seed file.
- *
- *   ADMIN_EMAIL=admin@saiuniversity.edu ADMIN_PASSWORD='...' npm run admin:password
- *
- * If ADMIN_PASSWORD is omitted a strong one is generated and printed once.
- */
-
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../src/config/db');
 const userRepository = require('../src/repositories/userRepository');
 
 function generatePassword() {
-  // Base64url of 18 random bytes: long, printable, no shell-hostile characters.
+
   return crypto.randomBytes(18).toString('base64url');
 }
 

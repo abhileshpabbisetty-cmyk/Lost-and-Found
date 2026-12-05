@@ -1,9 +1,5 @@
 'use strict';
 
-/**
- * SQL for the `claims` table: a user asserting that a found item is theirs.
- */
-
 const db = require('../config/db');
 
 const CLAIM_COLUMNS = `
@@ -70,7 +66,6 @@ async function findById(id, runner = db) {
   return mapClaim(rows[0]);
 }
 
-/** Claims raised by this user. */
 async function listByClaimant(claimantId, runner = db) {
   const { rows } = await runner.query(
     `select ${CLAIM_COLUMNS} from claims c ${CLAIM_JOINS}
@@ -80,7 +75,6 @@ async function listByClaimant(claimantId, runner = db) {
   return rows.map(mapClaim);
 }
 
-/** Claims raised against listings this user owns. */
 async function listForOwner(ownerId, runner = db) {
   const { rows } = await runner.query(
     `select ${CLAIM_COLUMNS} from claims c ${CLAIM_JOINS}
@@ -90,7 +84,6 @@ async function listForOwner(ownerId, runner = db) {
   return rows.map(mapClaim);
 }
 
-/** Every claim, for the admin dashboard. */
 async function listAll({ status } = {}, runner = db) {
   const values = [];
   let where = '';
@@ -125,7 +118,6 @@ async function setStatus(id, { status, reviewedBy, reviewNote }, runner = db) {
   return findById(id, runner);
 }
 
-/** When one claim is approved, the remaining pending ones on that item lose. */
 async function rejectOtherPending(itemId, keepClaimId, reviewedBy, note, runner = db) {
   const { rows } = await runner.query(
     `update claims

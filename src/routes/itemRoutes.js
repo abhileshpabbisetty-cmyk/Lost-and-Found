@@ -9,7 +9,6 @@ const { handleItemImage } = require('../middleware/upload');
 
 const router = express.Router();
 
-// A single account cannot flood the database with listings.
 const createLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 30,
@@ -18,7 +17,6 @@ const createLimiter = rateLimit({
   message: { success: false, message: 'Too many listings created, please try again later' },
 });
 
-// '/mine' must be declared before '/:id' or Express would treat "mine" as an id.
 router.get('/mine', protect, itemController.listMyItems);
 
 router
@@ -26,7 +24,6 @@ router
   .get(optionalAuth, itemController.listItems)
   .post(protect, createLimiter, handleItemImage, itemController.createItem);
 
-// Claiming a found item.
 router.post('/:id/claims', protect, claimController.createClaim);
 
 router

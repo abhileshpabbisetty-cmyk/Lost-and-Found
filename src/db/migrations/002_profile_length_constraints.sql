@@ -1,5 +1,3 @@
--- Profile fields are validated in the application; these constraints make the
--- database enforce the same limits for any writer that bypasses the API.
 do $$
 begin
   if not exists (

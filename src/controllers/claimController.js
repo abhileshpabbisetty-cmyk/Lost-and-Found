@@ -13,10 +13,6 @@ function assertClaimId(id) {
   return id;
 }
 
-/**
- * POST /api/items/:id/claims
- * A user asserts that a found item is theirs.
- */
 const createClaim = asyncHandler(async (req, res) => {
   const itemId = req.params.id;
   if (!isUuid(itemId)) throw ApiError.badRequest('Invalid item id');
@@ -56,23 +52,16 @@ const createClaim = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, message: 'Claim submitted', data: { claim } });
 });
 
-/** GET /api/claims/mine - claims this user raised. */
 const listMyClaims = asyncHandler(async (req, res) => {
   const claims = await claimRepository.listByClaimant(req.user.id);
   res.json({ success: true, data: { claims, total: claims.length } });
 });
 
-/** GET /api/claims/received - claims raised against this user's listings. */
 const listReceivedClaims = asyncHandler(async (req, res) => {
   const claims = await claimRepository.listForOwner(req.user.id);
   res.json({ success: true, data: { claims, total: claims.length } });
 });
 
-/**
- * PATCH /api/claims/:id
- * The owner of the listing (or an admin) approves or rejects a claim.
- * Approving marks the item as claimed and rejects the other pending claims.
- */
 const reviewClaim = asyncHandler(async (req, res) => {
   const id = assertClaimId(req.params.id);
 
@@ -108,7 +97,7 @@ const reviewClaim = asyncHandler(async (req, res) => {
     );
 
     if (status === 'approved') {
-      // The item is no longer available, and the other claimants lose.
+
       await itemRepository.update(claim.itemId, { status: 'claimed' }, tx);
       await claimRepository.rejectOtherPending(
         claim.itemId,

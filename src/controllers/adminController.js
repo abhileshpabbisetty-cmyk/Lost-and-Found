@@ -1,9 +1,5 @@
 'use strict';
 
-/**
- * Admin dashboard endpoints. Every route is behind protect + restrictTo('admin').
- */
-
 const db = require('../config/db');
 const itemRepository = require('../repositories/itemRepository');
 const claimRepository = require('../repositories/claimRepository');
@@ -19,10 +15,6 @@ function dayKey(value) {
   return new Date(value).toISOString().slice(0, 10);
 }
 
-/**
- * GET /api/admin/stats
- * Headline numbers plus the breakdowns the dashboard draws.
- */
 const getStats = asyncHandler(async (_req, res) => {
   const since = new Date(Date.now() - (TREND_DAYS - 1) * 24 * 60 * 60 * 1000);
   since.setUTCHours(0, 0, 0, 0);
@@ -46,7 +38,6 @@ const getStats = asyncHandler(async (_req, res) => {
       claimRepository.count(),
     ]);
 
-  // Build a continuous series so the chart has no gaps.
   const buckets = new Map();
   for (let i = 0; i < TREND_DAYS; i += 1) {
     const d = new Date(since.getTime() + i * 24 * 60 * 60 * 1000);
@@ -80,7 +71,6 @@ const getStats = asyncHandler(async (_req, res) => {
   });
 });
 
-/** GET /api/admin/items - every listing, with the usual filters. */
 const listItems = asyncHandler(async (req, res) => {
   const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
   const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
@@ -106,7 +96,6 @@ const listItems = asyncHandler(async (req, res) => {
   });
 });
 
-/** PATCH /api/admin/items/:id - change a listing's status. */
 const updateItemStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
   if (!isUuid(id)) throw ApiError.badRequest('Invalid item id');
@@ -125,7 +114,6 @@ const updateItemStatus = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Listing updated', data: { item } });
 });
 
-/** GET /api/admin/claims - every claim, optionally filtered by status. */
 const listClaims = asyncHandler(async (req, res) => {
   const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : undefined;
   const claims = await claimRepository.listAll({ status });

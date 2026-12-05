@@ -1,11 +1,5 @@
-/**
- * Shared presentation helpers: escaping, dates, badges, cards, toasts and
- * form error handling. No page-specific logic lives here.
- */
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Escapes text so it can be safely interpolated into innerHTML. */
 export function esc(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -72,7 +66,6 @@ export function typeBadge(type) {
   return `<span class="badge badge-${esc(key)}">${esc(TYPE_LABEL[key] || key)}</span>`;
 }
 
-/** Human-readable label for a status, e.g. "open" -> "Open". */
 export function statusLabel(status) {
   const key = String(status || '').toLowerCase();
   return STATUS_LABEL[key] || key;
@@ -83,7 +76,6 @@ export function statusBadge(status) {
   return `<span class="badge badge-${esc(key)}">${esc(STATUS_LABEL[key] || key)}</span>`;
 }
 
-/** One card in a listing grid. */
 export function itemCard(item) {
   const title = esc(item.title);
   const thumb = item.imageUrl
@@ -131,15 +123,11 @@ export function toast(message, type = 'success') {
   el.textContent = message;
   host.appendChild(el);
 
-  // Each toast owns its timer: a shared one meant every toast after the first
-  // stayed on screen forever.
   setTimeout(() => el.remove(), 4000);
 
-  // Never stack more than three.
   while (host.children.length > 3) host.firstElementChild.remove();
 }
 
-/** Shows a message in a page-level alert box. */
 export function showAlert(el, message) {
   if (!el) return;
   el.textContent = message;
@@ -152,7 +140,6 @@ export function hideAlert(el) {
   el.textContent = '';
 }
 
-/** Clears every inline field error inside a form. */
 export function clearErrors(form) {
   form.querySelectorAll('.error').forEach((node) => {
     node.textContent = '';
@@ -162,10 +149,8 @@ export function clearErrors(form) {
   });
 }
 
-/** Puts a message under a specific field, keyed by its name. */
 export function setFieldError(form, field, message) {
-  // CSS.escape: the key comes from the server and must not be able to break
-  // out of the selector.
+
   const safe = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(field) : field;
 
   const holder = form.querySelector(`#error-${safe}`);
@@ -175,7 +160,7 @@ export function setFieldError(form, field, message) {
   if (!input) return;
 
   input.setAttribute('aria-invalid', 'true');
-  // Associate the message with the input so screen readers announce it.
+
   if (holder) {
     if (!holder.id) holder.id = `error-${field}`;
     const describedBy = new Set((input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
@@ -184,7 +169,6 @@ export function setFieldError(form, field, message) {
   }
 }
 
-/** Maps a validation-error object from the API onto the form fields. */
 export function applyApiErrors(form, details) {
   if (!details || typeof details !== 'object') return false;
   let applied = false;
@@ -203,12 +187,10 @@ export function debounce(fn, wait = 300) {
   };
 }
 
-/** Reads the query string as a plain object. */
 export function getQuery() {
   return Object.fromEntries(new URLSearchParams(window.location.search).entries());
 }
 
-/** Fills a <select> with options, keeping the first "all" entry. */
 export function fillSelect(select, values, selected) {
   if (!select) return;
   const first = select.querySelector('option');

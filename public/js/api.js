@@ -1,9 +1,3 @@
-/**
- * Thin wrapper around fetch for talking to the Campus Lost & Found REST API.
- * Every request goes through here so the auth token, JSON handling and
- * error shape stay consistent across pages.
- */
-
 const TOKEN_KEY = 'clf.token';
 const USER_KEY = 'clf.user';
 
@@ -47,10 +41,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * @param {string} path      e.g. '/items?page=2' (the /api prefix is added)
- * @param {object} options   { method, body, formData, skipAuth }
- */
 export async function apiFetch(path, options = {}) {
   const { method = 'GET', body, formData, skipAuth = false } = options;
 
@@ -60,7 +50,7 @@ export async function apiFetch(path, options = {}) {
 
   let payloadBody;
   if (formData) {
-    payloadBody = formData; // the browser sets the multipart boundary itself
+    payloadBody = formData;
   } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payloadBody = JSON.stringify(body);

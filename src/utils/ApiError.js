@@ -1,10 +1,5 @@
 'use strict';
 
-/**
- * An error that carries an HTTP status code and optional field-level details.
- * Thrown anywhere in the app and converted to a JSON response by the
- * global error handler.
- */
 class ApiError extends Error {
   constructor(statusCode, message, details = undefined) {
     super(message);

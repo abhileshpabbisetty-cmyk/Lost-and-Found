@@ -1,20 +1,9 @@
 'use strict';
 
-/**
- * Creates the tables, indexes and view in the target PostgreSQL database, then
- * applies any pending migration files in src/db/migrations.
- *
- *   npm run db:init
- *
- * Safe to run more than once: the schema uses IF NOT EXISTS, and a migration
- * that has already been applied is reported as skipped rather than fatal.
- */
-
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('../src/config/db');
 
-// PostgreSQL error codes meaning "that object is already there".
 const ALREADY_APPLIED = new Set(['42701', '42P07', '42710', '42P16']);
 
 async function main() {

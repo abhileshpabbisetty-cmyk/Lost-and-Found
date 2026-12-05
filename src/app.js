@@ -11,12 +11,8 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
-// Only trust the number of proxies actually in front of the app (1 on Render).
-// Trusting more would let a client spoof X-Forwarded-For and bypass rate limits.
 app.set('trust proxy', config.trustProxyHops);
 
-// Security headers. The Content-Security-Policy is written out explicitly so
-// it matches exactly what the frontend loads (no inline scripts, no CDNs).
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -34,9 +30,6 @@ app.use(
   })
 );
 
-// CORS, written out by hand so same-origin requests are always allowed.
-// Browsers attach an Origin header to every non-GET request, even same-origin
-// ones, so an allowlist-only check would block the app's own login call.
 const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 app.use((req, res, next) => {
@@ -68,16 +61,13 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 if (!config.isProduction) app.use(morgan('dev'));
 
-// REST API
 app.use('/api', apiRoutes);
 
-// Static frontend
 const publicDir = path.join(__dirname, '..', 'public');
 app.use(express.static(publicDir, { extensions: ['html'] }));
 
-// Any non-API route serves the home page so deep links work on refresh.
 app.get('*', (req, res, next) => {
-  // Case-insensitive: /API/... must not fall through to the HTML page.
+
   if (req.path.toLowerCase().startsWith('/api')) return next();
   return res.sendFile(path.join(publicDir, 'index.html'));
 });

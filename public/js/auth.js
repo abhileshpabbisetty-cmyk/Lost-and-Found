@@ -1,8 +1,3 @@
-/**
- * Session and layout helpers shared by every page:
- * who is logged in, how the header looks, and how protected pages redirect.
- */
-
 import { apiFetch, authApi, clearSession, getStoredUser, getToken, updateStoredUser } from './api.js';
 import { esc, initials } from './ui.js';
 
@@ -14,12 +9,10 @@ export function currentUser() {
   return getStoredUser();
 }
 
-/** Sends the visitor to the login page, remembering where they wanted to go. */
 export function redirectToLogin(nextUrl = window.location.pathname + window.location.search) {
   window.location.replace(`/login.html?next=${encodeURIComponent(nextUrl)}`);
 }
 
-/** Call at the top of any protected page. Returns true when the user may stay. */
 export function requireAuth() {
   if (!isLoggedIn()) {
     redirectToLogin();
@@ -28,10 +21,6 @@ export function requireAuth() {
   return true;
 }
 
-/**
- * Refreshes the stored profile from the API. If the token has expired the
- * session is cleared, so the header does not keep showing a stale user.
- */
 export async function refreshUser() {
   if (!isLoggedIn()) return null;
   try {
@@ -47,12 +36,6 @@ export async function refreshUser() {
   }
 }
 
-/**
- * Ends the session and sends the visitor to the login page.
- * Used whenever the API answers 401: without clearing the stored token, the
- * login page would bounce the user straight back to the protected page and the
- * two would loop until the browser gives up.
- */
 export function endSession(message) {
   clearSession();
   const next = window.location.pathname + window.location.search;
@@ -66,7 +49,6 @@ export async function logout() {
   window.location.href = '/index.html';
 }
 
-/** Renders the login/signup buttons or the signed-in user chip. */
 function renderAuthArea() {
   const area = document.getElementById('authArea');
   if (!area) return;
@@ -86,10 +68,6 @@ function renderAuthArea() {
   }
 }
 
-/**
- * Wires up everything that is identical on every page: the mobile menu,
- * the footer year, the active nav link and the auth area.
- */
 export function initLayout(activeNav) {
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
@@ -112,7 +90,6 @@ export function initLayout(activeNav) {
 
   renderAuthArea();
 
-  // Keep the header honest if the token expired while the tab was open.
   if (getToken()) {
     apiFetch('/auth/me')
       .then((data) => {

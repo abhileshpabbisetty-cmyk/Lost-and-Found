@@ -1,5 +1,3 @@
-/** Home page: hero search, live statistics and the six newest listings. */
-
 import { itemsApi, metaApi } from '../api.js';
 import { initLayout } from '../auth.js';
 import { emptyState, fillSelect, itemCard, skeletonCards, toast } from '../ui.js';
@@ -18,7 +16,7 @@ async function loadCategories() {
     const options = await metaApi.options();
     fillSelect(document.getElementById('heroCategory'), options.categories);
   } catch (_err) {
-    // The dropdown simply stays on "All categories".
+
   }
 }
 
@@ -43,7 +41,7 @@ async function loadRecent() {
     if (data.items.length === 0) {
       recentGrid.innerHTML = emptyState({
         title: 'No listings yet',
-        message: 'Be the first to report a lost or found item on campus.',
+        message: 'No listings yet.',
         actionHref: '/report.html',
         actionLabel: 'Report an item',
       });
@@ -60,8 +58,6 @@ async function loadRecent() {
   }
 }
 
-// Build the browse URL here instead of disabling the keyword input: a disabled
-// input stays disabled when the user comes back with the Back button.
 document.getElementById('heroSearch')?.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;

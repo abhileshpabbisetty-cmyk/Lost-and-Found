@@ -346,7 +346,7 @@ variables.
 ## 11. AI assistance disclosure
 
 As required by the project brief, AI assistance was used for scaffolding, boilerplate and
-documentation drafting. The code is written to be read and explained: each module carries comments
-describing *why* it exists, SQL is isolated in `src/repositories/`, and the layering
-(routes → controllers → repositories → database) means any request can be traced end to end during
-the viva.
+documentation drafting. The code is written to be read and explained: SQL is isolated in `src/repositories/`, the layering
+(routes → controllers → repositories → database) means any request can be traced end to end, and
+`docs/PHASE-1.md` and `docs/PHASE-2.md` describe the design decisions that are not obvious from the
+code alone.

@@ -1,10 +1,3 @@
-/* ==========================================================================
-   Campus Lost & Found Portal - stylesheet
-   Sections: 1 tokens, 2 reset, 3 layout, 4 header/footer, 5 components,
-             6 pages, 7 utilities, 8 responsive
-   ========================================================================== */
-
-/* 1. Design tokens -------------------------------------------------------- */
 :root {
   --ink: #131a2e;
   --ink-soft: #2c3450;
@@ -47,7 +40,6 @@
   --header-h: 68px;
 }
 
-/* 2. Reset ---------------------------------------------------------------- */
 *,
 *::before,
 *::after { box-sizing: border-box; }
@@ -76,7 +68,6 @@ ul, ol { margin: 0 0 1rem; padding-left: 1.2rem; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid rgba(63, 69, 216, 0.35); outline-offset: 2px; border-radius: 4px; }
 
-/* 3. Layout --------------------------------------------------------------- */
 .container { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 20px; }
 .site-main { min-height: calc(100vh - var(--header-h) - 200px); padding: 32px 0 64px; }
 .stack > * + * { margin-top: 16px; }
@@ -86,7 +77,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .section-head p { margin: 0; color: var(--muted); }
 
-/* 4. Header & footer ------------------------------------------------------ */
 .site-header {
   position: sticky;
   top: 0;
@@ -131,8 +121,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .site-footer a { color: var(--muted); }
 .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
 
-/* 5. Components ----------------------------------------------------------- */
-/* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 11px 20px; border-radius: var(--radius-pill);
@@ -152,7 +140,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-block { width: 100%; }
 .btn-link { background: none; border: none; color: var(--brand); font-weight: 600; cursor: pointer; padding: 0; }
 
-/* Cards */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -161,7 +148,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .card-pad { padding: 24px; }
 
-/* Badges & chips */
 .badge {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 10px; border-radius: var(--radius-pill);
@@ -184,7 +170,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: var(--muted); font-size: 0.8rem; font-weight: 600;
 }
 
-/* Item card */
 .item-grid {
   display: grid;
   gap: 20px;
@@ -218,7 +203,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .item-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted-2); font-size: 0.78rem; margin-top: auto; }
 .item-meta span { display: inline-flex; align-items: center; gap: 5px; }
 
-/* Forms */
 .form { display: grid; gap: 18px; }
 .field { display: grid; gap: 6px; }
 .field > label,
@@ -241,7 +225,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .form-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .checkline { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; color: var(--muted); }
 
-/* Alerts */
 .alert {
   display: flex; gap: 10px; align-items: flex-start;
   padding: 12px 16px; border-radius: var(--radius-sm);
@@ -253,7 +236,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .alert-info { background: var(--brand-soft); color: var(--brand-dark); border-color: #d5d9fb; }
 .alert[hidden] { display: none; }
 
-/* Toast */
 .toast-host { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 10px; z-index: 100; }
 .toast {
   background: var(--ink); color: #fff; padding: 12px 18px; border-radius: var(--radius-sm);
@@ -264,7 +246,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .toast.is-error { background: var(--danger); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* Empty & loading states */
 .empty {
   text-align: center; padding: 56px 24px; color: var(--muted);
   border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface-2);
@@ -276,7 +257,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-/* Pagination */
 .pagination { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 32px; flex-wrap: wrap; }
 .pagination button {
   min-width: 44px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm);
@@ -285,7 +265,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pagination button[aria-current="page"] { background: var(--brand); color: #fff; border-color: var(--brand); }
 .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* Tables */
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -301,7 +280,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 
 .auth-area { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* Segmented radio control used for "lost or found" */
 .radio-pill { position: relative; cursor: pointer; }
 .radio-pill input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .radio-pill span {
@@ -322,8 +300,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
   border: 1px solid var(--line);
 }
 
-/* 6. Pages ---------------------------------------------------------------- */
-/* Hero */
 .hero {
   position: relative; overflow: hidden;
   background: linear-gradient(135deg, #1d2150 0%, #343a9e 48%, #4a44c4 100%);
@@ -344,7 +320,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
   text-transform: uppercase; color: #c9c9ff; margin-bottom: 14px;
 }
 
-/* Search bar inside hero */
 .searchbar {
   display: grid; gap: 10px; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
   background: #fff; padding: 10px; border-radius: var(--radius);
@@ -353,7 +328,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .searchbar .input, .searchbar .select { border-color: transparent; background: var(--surface-2); }
 .searchbar .btn { padding-inline: 26px; }
 
-/* Stats strip */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 48px; }
 .stat {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
@@ -362,7 +336,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .stat .value { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
 .stat .label { color: var(--muted); font-size: 0.82rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 
-/* Steps */
 .steps { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
 .step .num {
@@ -370,17 +343,12 @@ table.data tbody tr:hover { background: var(--surface-2); }
   background: var(--brand-soft); color: var(--brand-dark); font-weight: 800; margin-bottom: 14px;
 }
 
-/* Auth pages */
 .auth-wrap { max-width: 460px; margin: 40px auto; }
 .auth-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 36px; box-shadow: var(--shadow); }
 .auth-card h1 { font-size: 1.6rem; margin-bottom: 6px; }
 .auth-card .sub { color: var(--muted); margin-bottom: 26px; font-size: 0.94rem; }
 .auth-alt { text-align: center; margin-top: 20px; color: var(--muted); font-size: 0.9rem; }
-.demo-box { margin-top: 22px; background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 14px 16px; font-size: 0.84rem; color: var(--muted); }
-.demo-box strong { color: var(--ink-soft); }
-.demo-box code { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 0.82rem; }
 
-/* Browse layout */
 .browse-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px; align-items: start; }
 .filters {
   position: sticky;
@@ -393,7 +361,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .results-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .results-head .count { color: var(--muted); font-size: 0.9rem; }
 
-/* Item detail */
 .detail-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; }
 .detail-media {
   border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--line);
@@ -413,7 +380,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
   background: var(--brand-soft); color: var(--brand-dark); font-weight: 800; flex: none;
 }
 
-/* Admin dashboard */
 .admin-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .chart { margin-top: 18px; }
 .chart svg { width: 100%; height: 170px; display: block; }
@@ -422,7 +388,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .chart-axis { display: flex; justify-content: space-between; color: var(--muted-2); font-size: 0.78rem; margin-top: 6px; }
 .select-sm { width: auto; padding: 6px 10px; font-size: 0.85rem; }
 
-/* Claim panel on the item page */
 .claim-panel {
   margin-top: 26px;
   padding: 22px;
@@ -432,7 +397,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 }
 .claim-title { font-size: 1.15rem; margin-bottom: 6px; }
 
-/* Dashboard */
 .dash-head { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 28px; }
 .dash-head .who { display: flex; gap: 16px; align-items: center; }
 .dash-head .who .avatar { width: 54px; height: 54px; font-size: 1.1rem; }
@@ -444,7 +408,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 .tabs button[aria-selected="true"] { color: var(--brand-dark); border-bottom-color: var(--brand); }
 .actions-cell { display: flex; gap: 8px; flex-wrap: wrap; }
 
-/* 7. Utilities ------------------------------------------------------------ */
 .text-muted { color: var(--muted); }
 .text-sm { font-size: 0.88rem; }
 .text-center { text-align: center; }
@@ -470,7 +433,6 @@ table.data tbody tr:hover { background: var(--surface-2); }
 }
 .skip-link:focus { top: 0; }
 
-/* 8. Responsive ----------------------------------------------------------- */
 @media (max-width: 960px) {
   .browse-layout { grid-template-columns: 1fr; }
   .filters { position: static; }

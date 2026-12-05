@@ -1,11 +1,5 @@
 'use strict';
 
-/**
- * SQL for the `item_images` table. Photos are stored as bytea in Postgres
- * rather than on disk, so they survive a redeploy on hosts with an ephemeral
- * filesystem (Render, Heroku, most container platforms).
- */
-
 const db = require('../config/db');
 
 async function create({ itemId, mimeType, byteSize, data }, runner = db) {
@@ -18,7 +12,6 @@ async function create({ itemId, mimeType, byteSize, data }, runner = db) {
   return rows[0];
 }
 
-/** Returns the raw row including the binary buffer. */
 async function findById(id, runner = db) {
   const { rows } = await runner.query(
     'select id, item_id, mime_type, byte_size, data from item_images where id = $1 limit 1',

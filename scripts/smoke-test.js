@@ -1,15 +1,5 @@
 'use strict';
 
-/**
- * Smoke test - runs the Express app without a database and checks the routes
- * that must work regardless of database state: health, static pages, request
- * validation, authentication guards and 404 handling.
- *
- *   npm run smoke
- *
- * Routes that need real data are covered by the Postman collection.
- */
-
 const app = require('../src/app');
 
 let passed = 0;

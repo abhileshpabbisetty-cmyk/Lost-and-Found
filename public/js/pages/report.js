@@ -1,8 +1,3 @@
-/**
- * Report page: creates a new listing, or edits an existing one when the URL
- * carries ?id=<itemId> (only the owner or an admin may edit).
- */
-
 import { itemsApi, metaApi } from '../api.js';
 import { currentUser, endSession, initLayout, isLoggedIn } from '../auth.js';
 import {
@@ -33,7 +28,6 @@ const params = new URLSearchParams(window.location.search);
 const editId = params.get('id');
 const isEdit = Boolean(editId);
 
-/** Formats a date as yyyy-mm-dd from its local parts (never via UTC). */
 function toDateInputValue(value) {
   const date = new Date(value);
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -45,7 +39,6 @@ function todayISO() {
   return toDateInputValue(new Date());
 }
 
-/** Client-side checks mirror the server rules so feedback is instant. */
 function validate() {
   clearErrors(form);
   const errors = {};
@@ -63,8 +56,7 @@ function validate() {
   if (!category) errors.category = 'Choose a category';
   if (!location) errors.location = 'Choose a campus location';
   if (!date) errors.dateLostOrFound = 'Pick the date';
-  // Compare as strings: parsing 'YYYY-MM-DD' gives UTC midnight, which is
-  // already "in the future" for a user a few hours behind UTC.
+
   else if (date > todayISO()) errors.dateLostOrFound = 'The date cannot be in the future';
 
   const file = imageInput.files && imageInput.files[0];
@@ -109,8 +101,6 @@ async function prefillForEdit() {
     return;
   }
 
-  // Use form.elements[...] rather than form.<field>: HTMLFormElement already has
-  // properties called `title`, `name` and `action`, which would shadow the inputs.
   form.elements.title.value = item.title;
   form.elements.category.value = item.category;
   form.elements.location.value = item.location;
@@ -123,7 +113,6 @@ async function prefillForEdit() {
 
   descCount.textContent = String(item.description.length);
 
-  // Status only makes sense on an existing listing.
   const statusField = document.getElementById('statusField');
   const statusSelect = document.getElementById('status');
   if (statusField && statusSelect) {
@@ -148,10 +137,9 @@ async function handleSubmit(event) {
   submitNote.textContent = '';
 
   const data = new FormData(form);
-  // The server reads `type` from the radio group; FormData already has it.
+
   if (!data.get('type')) data.set('type', 'lost');
-  // On create the status field is disabled, so it is not submitted and the
-  // server applies its default.
+
   if (!isEdit) data.delete('status');
 
   try {
@@ -192,7 +180,7 @@ async function boot() {
   if (!isLoggedIn()) {
     gate.hidden = false;
     panel.hidden = true;
-    // Keep the listing being edited in the round trip through the login page.
+
     if (isEdit) {
       const target = `/report.html?id=${encodeURIComponent(editId)}`;
       gate.querySelectorAll('a[href^="/login.html"], a[href^="/register.html"]').forEach((link) => {

@@ -1,11 +1,5 @@
 'use strict';
 
-/**
- * All SQL that touches the `items` table.
- * Every query is parameterised; filters and sort orders are whitelisted.
- * Each function takes an optional query runner so it can join a transaction.
- */
-
 const db = require('../config/db');
 
 const OWNER_JOIN = 'join users u on u.id = i.owner_id';
@@ -16,7 +10,6 @@ const OWNER_COLUMNS = `
   u.email      as owner_email,
   u.phone      as owner_phone`;
 
-// Whitelist: a caller can never inject an arbitrary ORDER BY expression.
 const SORT_SQL = {
   newest: 'i.created_at desc',
   oldest: 'i.created_at asc',
@@ -25,12 +18,6 @@ const SORT_SQL = {
   title_asc: 'i.title asc',
 };
 
-/**
- * Shapes a database row for the API.
- * The owner's email and phone are only included when the caller is signed in;
- * anonymous visitors get the name and department, which is enough to identify
- * the person without publishing their contact details to the whole internet.
- */
 function mapItem(row, { includeContact = false } = {}) {
   if (!row) return null;
   return {
@@ -62,7 +49,6 @@ function mapItem(row, { includeContact = false } = {}) {
   };
 }
 
-/** Builds the shared WHERE clause for the list endpoint. */
 function buildWhere(filters = {}) {
   const conditions = [];
   const values = [];
@@ -72,8 +58,7 @@ function buildWhere(filters = {}) {
   };
 
   if (filters.q) {
-    // Escape the ILIKE wildcards so a search for "50%" is a literal search
-    // rather than a pattern that matches everything.
+
     const escaped = String(filters.q).replace(/([\\%_])/g, '\\$1');
     const placeholder = bind(`%${escaped}%`);
     conditions.push(
@@ -127,10 +112,6 @@ async function findById(id, { includeContact = false, runner = db } = {}) {
   return mapItem(rows[0], { includeContact });
 }
 
-/**
- * Increments the view counter and returns the listing in a single round trip.
- * `excludeOwner` lets the owner open their own listing without inflating it.
- */
 async function viewAndFind(id, { includeContact = false, excludeOwner = null, runner = db } = {}) {
   const values = [id];
   let ownerClause = '';
@@ -187,7 +168,6 @@ async function create(payload, ownerId, runner = db) {
   return findById(rows[0].id, { includeContact: true, runner });
 }
 
-// API field name -> database column. Anything else is ignored.
 const UPDATABLE = {
   title: 'title',
   description: 'description',

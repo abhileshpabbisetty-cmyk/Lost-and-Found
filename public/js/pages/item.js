@@ -1,5 +1,3 @@
-/** Item detail page: full listing, owner card and owner/admin actions. */
-
 import { claimsApi, itemsApi } from '../api.js';
 import { currentUser, endSession, initLayout } from '../auth.js';
 import {
@@ -35,7 +33,6 @@ function renderItem(item) {
     ? `<li><span class="k">Handover / contact</span><span class="v">${esc(item.contactInfo)}</span></li>`
     : '';
 
-  // A found item can be claimed by anyone except the person who posted it.
   const canClaim =
     Boolean(user) &&
     item.type === 'found' &&
@@ -97,15 +94,15 @@ function renderItem(item) {
         ${
           canClaim
             ? `<section class="claim-panel" aria-labelledby="claim-title">
-                 <h2 id="claim-title" class="claim-title">Is this yours?</h2>
-                 <p class="text-muted text-sm">Tell the person who found it something only the owner would know. They review the claim and arrange the handover.</p>
+                 <h2 id="claim-title" class="claim-title">Claim this item</h2>
+                 <p class="text-muted text-sm">Describe the item. The person who found it reviews your claim.</p>
                  <div class="alert alert-error" id="claimError" role="alert" hidden></div>
                  <div class="alert alert-success" id="claimSuccess" role="status" hidden></div>
                  <form class="form" id="claimForm" novalidate>
                    <div class="field">
-                     <label for="claimMessage">Why is this item yours?</label>
+                     <label for="claimMessage">Why is this yours?</label>
                      <textarea class="textarea" id="claimMessage" name="message" required minlength="10" maxlength="500"
-                       placeholder="Describe the item, where you lost it, and anything that identifies it as yours."></textarea>
+                       placeholder="Colour, marks, where you lost it."></textarea>
                      <p class="error" id="error-message"></p>
                    </div>
                    <div class="field">

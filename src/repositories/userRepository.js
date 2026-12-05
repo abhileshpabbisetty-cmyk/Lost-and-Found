@@ -1,16 +1,10 @@
 'use strict';
 
-/**
- * All SQL that touches the `users` table lives here.
- * Controllers never build SQL, repositories never touch req/res.
- */
-
 const db = require('../config/db');
 
 const PUBLIC_COLUMNS =
   'id, name, email, role, department, phone, is_active, token_version, created_at, updated_at';
 
-/** Turns a database row into the shape the API returns. */
 function mapUser(row) {
   if (!row) return null;
   return {
@@ -49,7 +43,6 @@ async function create({ name, email, passwordHash, role = 'user', department = '
   return rows[0];
 }
 
-/** Only the three profile fields a user may change themselves. */
 const PROFILE_FIELDS = { name: 'name', department: 'department', phone: 'phone' };
 
 async function updateProfile(id, updates, runner = db) {
@@ -75,11 +68,6 @@ async function updateProfile(id, updates, runner = db) {
   return rows[0] || null;
 }
 
-/**
- * Invalidates every token issued to this user so far. Called on logout, which
- * makes "log out" mean something: a copied JWT stops working immediately
- * instead of staying valid for its full lifetime.
- */
 async function bumpTokenVersion(id, runner = db) {
   const { rows } = await runner.query(
     'update users set token_version = token_version + 1 where id = $1 returning token_version',

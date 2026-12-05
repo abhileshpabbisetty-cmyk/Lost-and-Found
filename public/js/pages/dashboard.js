@@ -1,5 +1,3 @@
-/** User dashboard: profile, personal statistics and management of own listings. */
-
 import { authApi, claimsApi, itemsApi } from '../api.js';
 import { endSession, initLayout, isLoggedIn, logout } from '../auth.js';
 import {
@@ -131,7 +129,6 @@ function wireTabs() {
   tabs.forEach((entry, index) => {
     entry.tab.addEventListener('click', () => select(entry));
 
-    // A tablist must be operable from the keyboard: arrows move between tabs.
     entry.tab.addEventListener('keydown', (event) => {
       const keys = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity };
       if (!(event.key in keys)) return;
@@ -187,7 +184,6 @@ function wireProfileForm() {
   });
 }
 
-/** Re-fetches the user's listings after something changes them. */
 async function loadListings() {
   const listings = await itemsApi.mine();
   myItems = listings.items;

@@ -42,7 +42,7 @@
           <div class="section-head">
             <div>
               <h1 class="mb-0" id="formTitle">Report a lost or found item</h1>
-              <p>Give as much detail as you can &mdash; it makes matching far easier.</p>
+              <p>More detail makes matching easier.</p>
             </div>
             <a class="btn btn-ghost" href="/dashboard.html">My listings</a>
           </div>
@@ -70,7 +70,7 @@
                 <div class="field">
                   <label for="title">Item name <span aria-hidden="true">*</span></label>
                   <input class="input" id="title" name="title" type="text" required minlength="3" maxlength="100" placeholder="e.g. Black Dell laptop charger" autocomplete="off" />
-                  <p class="hint">Brand, colour and model help a lot.</p>
+                  <p class="hint">Include brand, colour and any marks.</p>
                   <p class="error" id="error-title"></p>
                 </div>
 
@@ -99,7 +99,7 @@
 
               <div class="field">
                 <label for="description">Description <span aria-hidden="true">*</span></label>
-                <textarea class="textarea" id="description" name="description" required minlength="10" maxlength="1000" placeholder="Describe the item: colour, brand, distinguishing marks, what it was inside, and where exactly you last saw it."></textarea>
+                <textarea class="textarea" id="description" name="description" required minlength="10" maxlength="1000" placeholder="Colour, brand, distinguishing marks, and where you last saw it."></textarea>
                 <p class="hint"><span id="descCount">0</span> / 1000 characters</p>
                 <p class="error" id="error-description"></p>
               </div>
@@ -112,7 +112,7 @@
                 </div>
 
                 <div class="field">
-                  <label for="contactInfo">How should people reach you? (optional)</label>
+                  <label for="contactInfo">Contact note (optional)</label>
                   <input class="input" id="contactInfo" name="contactInfo" type="text" maxlength="120" placeholder="e.g. Submitted to the library front desk" />
                   <p class="error" id="error-contactInfo"></p>
                 </div>
@@ -132,7 +132,7 @@
               <div class="field">
                 <label for="image">Photo of the item (optional)</label>
                 <input class="input" id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
-                <p class="hint">JPG, PNG, WEBP or GIF up to 2 MB. A clear photo roughly triples the chance of a match.</p>
+                <p class="hint">JPG, PNG, WEBP or GIF, up to 2 MB.</p>
                 <p class="error" id="error-image"></p>
                 <img id="imagePreview" class="image-preview" alt="Selected image preview" hidden />
               </div>

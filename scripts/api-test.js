@@ -1,19 +1,5 @@
 'use strict';
 
-/**
- * End-to-end API test.
- *
- * Runs the real Express app against an in-memory PostgreSQL (pg-mem), so the
- * whole flow - schema, SQL, validation, authentication, authorization - can be
- * verified without needing a database server:
- *
- *   npm run test:api
- *
- * pg-mem does not implement every Postgres function, so the two the schema
- * relies on (gen_random_uuid, char_length) are registered below. The SQL in
- * src/repositories is executed unchanged.
- */
-
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = 'postgres://test:test@127.0.0.1:5432/test';
 process.env.DB_SSL = 'false';
@@ -42,9 +28,7 @@ function section(title) {
 }
 
 async function main() {
-  // ---------------------------------------------------------------------
-  // 1. In-memory PostgreSQL
-  // ---------------------------------------------------------------------
+
   const mem = newDb();
   mem.public.registerFunction({
     name: 'gen_random_uuid',
@@ -62,14 +46,11 @@ async function main() {
   const pgAdapter = mem.adapters.createPg();
   const pool = new pgAdapter.Pool();
 
-  // Swap the real pool for the in-memory one before the app is loaded.
   const db = require('../src/config/db');
   db.query = (text, params = []) => pool.query(text, params);
   db.ping = async () => (await pool.query('select now() as now')).rows[0].now;
   db.close = async () => pool.end();
 
-  // The app opens real transactions through pool.connect(); pg-mem supports
-  // BEGIN/COMMIT, so the same logic runs here unchanged.
   db.withTransaction = async (work) => {
     const client = await pool.connect();
     try {
@@ -116,18 +97,12 @@ async function main() {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  // ---------------------------------------------------------------------
-  // 2. Health
-  // ---------------------------------------------------------------------
   section('1. Health');
   const health = await api('GET', '/api/health');
   check('GET /api/health returns 200', health.status === 200);
   const healthDb = await api('GET', '/api/health/db');
   check('GET /api/health/db reports the database is up', healthDb.status === 200 && healthDb.body.data.database === 'up');
 
-  // ---------------------------------------------------------------------
-  // 3. Registration and login
-  // ---------------------------------------------------------------------
   section('2. Registration and login');
   const register = await api('POST', '/api/auth/register', {
     body: { name: 'Test Student', email: 'student@test.edu', password: 'Password@123' },
@@ -181,9 +156,6 @@ async function main() {
   check('profile update returns 200', profileUpdate.status === 200);
   check('profile update is persisted', profileUpdate.body?.data?.user?.department === 'B.Tech Computer Science');
 
-  // ---------------------------------------------------------------------
-  // 4. Create listings
-  // ---------------------------------------------------------------------
   section('3. Creating listings');
   const create = await api('POST', '/api/items', {
     token: studentToken,
@@ -217,7 +189,6 @@ async function main() {
     JSON.stringify(createInvalid.body?.errors)
   );
 
-  // A second and third listing so search, filters and pagination have data.
   const second = await api('POST', '/api/items', {
     token: studentToken,
     body: {
@@ -244,9 +215,6 @@ async function main() {
   });
   check('third listing created', third.status === 201);
 
-  // ---------------------------------------------------------------------
-  // 5. Retrieval, search, filters, sorting, pagination
-  // ---------------------------------------------------------------------
   section('4. Retrieval, search, filters and sorting');
   const all = await api('GET', '/api/items');
   check('GET /api/items returns 200', all.status === 200);
@@ -304,9 +272,6 @@ async function main() {
   const mineNoAuth = await api('GET', '/api/items/mine');
   check('GET /api/items/mine without a token returns 401', mineNoAuth.status === 401);
 
-  // ---------------------------------------------------------------------
-  // 6. Update and delete, plus ownership rules
-  // ---------------------------------------------------------------------
   section('5. Update, delete and authorization');
   const update = await api('PATCH', `/api/items/${itemId}`, {
     token: studentToken,
@@ -325,7 +290,6 @@ async function main() {
   const updateNoAuth = await api('PATCH', `/api/items/${itemId}`, { body: { status: 'closed' } });
   check('update without a token returns 401', updateNoAuth.status === 401);
 
-  // A second user must not be able to touch the first user's listing.
   const other = await api('POST', '/api/auth/register', {
     body: { name: 'Other Student', email: 'other@test.edu', password: 'Password@123' },
   });
@@ -340,7 +304,6 @@ async function main() {
   const otherMine = await api('GET', '/api/items/mine', { token: otherToken });
   check('a new user starts with no listings', otherMine.body?.data?.items?.length === 0);
 
-  // Admin created directly in the database (never through the API).
   const bcrypt = require('bcryptjs');
   const userRepository = require('../src/repositories/userRepository');
   const adminRow = await userRepository.create({
@@ -369,14 +332,8 @@ async function main() {
   const removeAgain = await api('DELETE', `/api/items/${itemId}`, { token: studentToken });
   check('deleting twice returns 404', removeAgain.status === 404);
 
-  // ---------------------------------------------------------------------
-  // 6b. Image upload and serving
-  // ---------------------------------------------------------------------
   section('6. Image upload and serving');
 
-  // ASCII payload on purpose: pg-mem stores bytea as text and mangles bytes
-  // above 0x7f, which would fail here for reasons that have nothing to do with
-  // the app. Real PostgreSQL stores arbitrary binary unchanged.
   const pngBytes = Buffer.from('PNG-DATA-ASCII-FIXTURE-0123456789');
   const uploadForm = new FormData();
   uploadForm.append('title', 'Item with a photo');
@@ -433,23 +390,17 @@ async function main() {
   const cascadeCheck = await fetch(base + replaced.body.data.item.imageUrl);
   check('deleting the listing deletes its image', cascadeCheck.status === 404);
 
-  // ---------------------------------------------------------------------
-  // 6c. Edge cases found during the audit
-  // ---------------------------------------------------------------------
   section('6. Edge cases');
 
-  // A token whose subject is not a UUID must be a 401, not a database error.
   const jwt = require('jsonwebtoken');
   const badSubToken = jwt.sign({ sub: 'not-a-uuid' }, process.env.JWT_SECRET, { expiresIn: '1h' });
   const badSub = await api('GET', '/api/auth/me', { token: badSubToken });
   check('token with a non-UUID subject returns 401', badSub.status === 401, `got ${badSub.status}`);
 
-  // Unknown account id inside a valid token.
   const ghostToken = jwt.sign({ sub: '00000000-0000-4000-8000-000000000000' }, process.env.JWT_SECRET, { expiresIn: '1h' });
   const ghost = await api('GET', '/api/auth/me', { token: ghostToken });
   check('token for a deleted account returns 401', ghost.status === 401, `got ${ghost.status}`);
 
-  // Malformed date filters must be a 400, never a 500.
   const badFrom = await api('GET', '/api/items?from=not-a-date');
   check('invalid from date returns 400', badFrom.status === 400, `got ${badFrom.status}`);
 
@@ -465,11 +416,9 @@ async function main() {
     })
   );
 
-  // A '%' in the keyword must be treated literally, not as a wildcard.
   const percentSearch = await api('GET', '/api/items?q=%25');
   check('percent sign in a search is literal', percentSearch.body?.data?.items?.length === 0, `got ${percentSearch.body?.data?.items?.length}`);
 
-  // Page size is capped.
   const bigLimit = await api('GET', '/api/items?limit=999');
   check('limit above 50 is capped', bigLimit.body?.data?.pagination?.limit === 50);
 
@@ -479,7 +428,6 @@ async function main() {
   const beyondEnd = await api('GET', '/api/items?page=99');
   check('page past the end returns an empty list', beyondEnd.body?.data?.items?.length === 0);
 
-  // Profile update validation.
   const badProfile = await api('PATCH', '/api/auth/me', { token: studentToken, body: { name: 'A' } });
   check('profile update with a short name returns 400', badProfile.status === 400, `got ${badProfile.status}`);
 
@@ -489,7 +437,6 @@ async function main() {
   const meAfter = await api('GET', '/api/auth/me', { token: studentToken });
   check('role cannot be escalated through the profile endpoint', meAfter.body?.data?.user?.role === 'user');
 
-  // Logout requires a token and invalidates it.
   const logoutUser = await api('POST', '/api/auth/register', {
     body: { name: 'Logout Tester', email: 'logout@test.edu', password: 'Password@123' },
   });
@@ -505,22 +452,17 @@ async function main() {
   const afterLogout = await api('GET', '/api/auth/me', { token: logoutToken });
   check('the logged-out token stops working', afterLogout.status === 401, `got ${afterLogout.status}`);
 
-  // Public listing still works with a broken token attached (optionalAuth).
   const optional = await api('GET', '/api/items', { token: 'garbage.token.value' });
   check('public listing ignores an invalid token', optional.status === 200);
 
-  // CORS: an arbitrary origin must not be allowed in production.
   const corsRes = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example.com' } });
   check('cross-origin request without configuration is refused', !corsRes.headers.get('access-control-allow-origin'));
 
-  // A crafted sort value must not reach the SQL builder.
   for (const evil of ['constructor', '__proto__', 'toString', 'i.created_at; drop table items']) {
     const res = await api('GET', `/api/items?sort=${encodeURIComponent(evil)}`);
     check(`sort=${evil} falls back to a safe order`, res.status === 200, `got ${res.status}`);
   }
 
-  // Same-origin requests must be allowed even with no CORS_ORIGIN configured:
-  // this is exactly what the browser sends when the deployed app calls its own API.
   const selfOrigin = new URL(base).origin;
   const sameOrigin = await fetch(`${base}/api/auth/login`, {
     method: 'POST',
@@ -539,7 +481,6 @@ async function main() {
   });
   check('preflight from the app origin returns 204', preflight.status === 204, `got ${preflight.status}`);
 
-  // Contact details are not published to anonymous visitors.
   const anonList = await api('GET', '/api/items');
   const anonOwner = anonList.body?.data?.items?.[0]?.owner || {};
   check('anonymous listings hide the owner email', anonOwner.email === undefined);
@@ -550,7 +491,6 @@ async function main() {
   const authOwner = authList.body?.data?.items?.[0]?.owner || {};
   check('signed-in listings include the owner email', typeof authOwner.email === 'string');
 
-  // Non-string values must be rejected, not coerced into "[object Object]".
   const objectTitle = await api('POST', '/api/items', {
     token: studentToken,
     body: { title: { evil: true }, description: 'This description is long enough to pass.', category: 'Other', location: 'Other', type: 'lost', dateLostOrFound: today },
@@ -563,14 +503,12 @@ async function main() {
   });
   check('an array as the type returns 400', arrayType.status === 400, `got ${arrayType.status}`);
 
-  // Profile field limits.
   const longDepartment = await api('PATCH', '/api/auth/me', { token: studentToken, body: { department: 'x'.repeat(120) } });
   check('an over-long department returns 400', longDepartment.status === 400, `got ${longDepartment.status}`);
 
   const badPhone = await api('PATCH', '/api/auth/me', { token: studentToken, body: { phone: 'not-a-phone' } });
   check('an invalid phone number returns 400', badPhone.status === 400, `got ${badPhone.status}`);
 
-  // An empty file must not create an image row.
   const emptyForm = new FormData();
   emptyForm.append('title', 'Empty image listing');
   emptyForm.append('description', 'A listing whose image upload is an empty file.');
@@ -582,16 +520,11 @@ async function main() {
   const emptyImage = await api('POST', '/api/items', { token: studentToken, form: emptyForm });
   check('an empty image is rejected', emptyImage.status === 400, `got ${emptyImage.status}`);
 
-  // A page number beyond the cap must not build a giant OFFSET.
   const hugePage = await api('GET', '/api/items?page=999999999');
   check('an absurd page number is clamped', hugePage.status === 200 && hugePage.body?.data?.pagination?.page === 1000, `got ${hugePage.body?.data?.pagination?.page}`);
 
-  // ---------------------------------------------------------------------
-  // 6d. Claims workflow
-  // ---------------------------------------------------------------------
   section('6. Claims workflow');
 
-  // A found item owned by the main student, claimed by others.
   const foundItem = await api('POST', '/api/items', {
     token: studentToken,
     body: {
@@ -661,7 +594,6 @@ async function main() {
   });
   check('claiming without a token returns 401', claimNoToken.status === 401, `got ${claimNoToken.status}`);
 
-  // A second claimant, so approval can be shown to reject the others.
   const claimB = await api('POST', `/api/items/${foundItemId}/claims`, {
     token: adminToken,
     body: { message: 'I think this umbrella is mine, I lost one just like it.' },
@@ -710,9 +642,6 @@ async function main() {
   });
   check('an already reviewed claim cannot be reviewed again', approveAgain.status === 400, `got ${approveAgain.status}`);
 
-  // ---------------------------------------------------------------------
-  // 6e. Admin dashboard
-  // ---------------------------------------------------------------------
   section('7. Admin dashboard');
 
   const adminStatsNoToken = await api('GET', '/api/admin/stats');
@@ -761,9 +690,6 @@ async function main() {
   const adminAsUser = await api('GET', '/api/admin/items', { token: studentToken });
   check('a normal user cannot read the admin item list', adminAsUser.status === 403);
 
-  // ---------------------------------------------------------------------
-  // 7. Miscellaneous
-  // ---------------------------------------------------------------------
   section('6. Metadata and error handling');
   const meta = await api('GET', '/api/meta/options');
   check('GET /api/meta/options returns categories and locations', meta.body?.data?.categories?.length > 0 && meta.body?.data?.locations?.length > 0);

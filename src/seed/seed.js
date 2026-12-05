@@ -1,12 +1,5 @@
 'use strict';
 
-/**
- * Seeds demo accounts and 14 sample listings.
- *
- *   npm run seed            -> add demo data, keep what is already there
- *   npm run seed -- --reset -> delete all items, claims and users first
- */
-
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
 const userRepository = require('../repositories/userRepository');
@@ -14,9 +7,6 @@ const itemRepository = require('../repositories/itemRepository');
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// The demo credentials below are for local development only. Running this
-// against a production database would publish a known admin login, so it is
-// blocked unless the operator explicitly asks for it.
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const ALLOW_PRODUCTION_SEED = process.env.SEED_ALLOW_PRODUCTION === 'true';
 const daysAgo = (n) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
@@ -138,8 +128,6 @@ async function seed() {
   }
   console.log(`[seed] inserted ${inserted} sample listing(s)`);
 
-  // One sample listing is seeded as 'claimed', so give it the claim that
-  // justifies that status rather than leaving the data self-contradictory.
   const { rows: claimedItems } = await db.query(
     "select id from items where status = 'claimed' limit 1"
   );

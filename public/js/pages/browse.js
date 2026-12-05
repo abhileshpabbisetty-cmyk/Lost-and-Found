@@ -1,5 +1,3 @@
-/** Browse page: filters, keyword search, sorting and pagination. */
-
 import { itemsApi, metaApi } from '../api.js';
 import { initLayout } from '../auth.js';
 import { emptyState, esc, fillSelect, getQuery, itemCard, skeletonCards, toast } from '../ui.js';
@@ -26,10 +24,8 @@ const LABELS = {
 const state = { ...DEFAULTS, ...getQuery() };
 if (!state.sort) state.sort = 'newest';
 
-// Guards against an older, slower response painting over a newer one.
 let requestId = 0;
 
-/** Reads the current filter form into the state object. */
 function readForm() {
   const data = new FormData(form);
   FIELDS.forEach((field) => {
@@ -38,7 +34,6 @@ function readForm() {
   state.page = '1';
 }
 
-/** Pushes the current state into the address bar so results can be shared. */
 function syncUrl() {
   const params = new URLSearchParams();
   Object.entries(state).forEach(([key, value]) => {
@@ -124,7 +119,7 @@ async function load() {
 
   try {
     const data = await itemsApi.list({ ...state, limit: 12 });
-    if (current !== requestId) return; // a newer request already won
+    if (current !== requestId) return;
     grid.setAttribute('aria-busy', 'false');
 
     const { total, page } = data.pagination;
@@ -136,7 +131,7 @@ async function load() {
     if (data.items.length === 0) {
       grid.innerHTML = emptyState({
         title: 'Nothing here yet',
-        message: 'Try a different keyword, widen the filters, or report the item yourself.',
+        message: 'Try another keyword or fewer filters.',
         actionHref: '/report.html',
         actionLabel: 'Report an item',
       });
@@ -161,15 +156,13 @@ form.addEventListener('submit', (event) => {
 });
 
 document.getElementById('resetFilters').addEventListener('click', () => {
-  // The reset event fires before the inputs are cleared, so defer a tick.
+
   setTimeout(() => {
     readForm();
     load();
   }, 0);
 });
 
-// Back/forward should re-read the filters from the URL rather than showing
-// whatever was rendered before.
 window.addEventListener('popstate', () => {
   const params = getQuery();
   Object.keys(DEFAULTS).forEach((key) => {
@@ -187,7 +180,7 @@ async function boot() {
     fillSelect(document.getElementById('fCategory'), options.categories, state.category);
     fillSelect(document.getElementById('fLocation'), options.locations, state.location);
   } catch (_err) {
-    // Filters still work with the values already in the URL.
+
   }
   await load();
 }
