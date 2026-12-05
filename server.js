@@ -2,28 +2,33 @@
 
 const app = require('./src/app');
 const config = require('./src/config/env');
-const { connectDB, disconnectDB } = require('./src/config/db');
+const db = require('./src/config/db');
 
 async function start() {
   try {
-    await connectDB();
+    await db.ping();
+    console.log('[db] connected to PostgreSQL');
   } catch (err) {
-    console.error('[db] could not connect to MongoDB:', err.message);
-    console.error('     Check MONGODB_URI in your .env file, or start a local mongod.');
+    console.error('[db] could not reach PostgreSQL:', err.message);
+    console.error('     Check DATABASE_URL in your .env file (or the environment variables on Render).');
     process.exit(1);
   }
 
   const server = app.listen(config.port, () => {
     console.log(`[server] listening on http://localhost:${config.port} (${config.nodeEnv})`);
+    console.log(
+      `[storage] item images -> ${
+        config.supabase.enabled ? `Supabase Storage bucket "${config.supabase.bucket}"` : 'local public/uploads (Supabase not configured)'
+      }`
+    );
   });
 
-  const shutdown = async (signal) => {
+  const shutdown = (signal) => {
     console.log(`\n[server] ${signal} received, shutting down`);
     server.close(async () => {
-      await disconnectDB();
+      await db.close().catch(() => {});
       process.exit(0);
     });
-    // Do not hang forever on a stuck connection.
     setTimeout(() => process.exit(1), 10000).unref();
   };
 

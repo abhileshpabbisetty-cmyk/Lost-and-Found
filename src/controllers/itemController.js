@@ -1,56 +1,44 @@
 'use strict';
 
-const fs = require('fs/promises');
-const path = require('path');
-const mongoose = require('mongoose');
-const Item = require('../models/Item');
+const itemRepository = require('../repositories/itemRepository');
+const storage = require('../services/storage');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
-const { escapeRegex, assertValid } = require('../utils/validators');
+const { assertValid, isUuid } = require('../utils/validators');
 const {
   CATEGORIES,
   LOCATIONS,
   LISTING_TYPES,
   ITEM_STATUSES,
   SORT_OPTIONS,
-} = require('../models/constants');
+} = require('../constants');
 
 const MAX_PAGE_SIZE = 50;
-const OWNER_FIELDS = 'name email department phone role';
 
-/**
- * Builds the Mongo filter object from query-string parameters.
- * Exported so the admin dashboard (Phase 2) can reuse the same logic.
- */
-function buildFilter(query) {
-  const filter = {};
-
-  const keyword = (query.q || '').toString().trim();
-  if (keyword) {
-    const rx = new RegExp(escapeRegex(keyword), 'i');
-    filter.$or = [{ title: rx }, { description: rx }, { locationDetail: rx }];
-  }
-
-  if (query.category && CATEGORIES.includes(query.category)) filter.category = query.category;
-  if (query.location && LOCATIONS.includes(query.location)) filter.location = query.location;
-  if (query.type && LISTING_TYPES.includes(query.type)) filter.type = query.type;
-  if (query.status && ITEM_STATUSES.includes(query.status)) filter.status = query.status;
-
-  // Optional date range, useful for "last 7 days" style links.
-  if (query.from || query.to) {
-    filter.dateLostOrFound = {};
-    if (query.from) filter.dateLostOrFound.$gte = new Date(query.from);
-    if (query.to) filter.dateLostOrFound.$lte = new Date(query.to);
-  }
-
-  return filter;
+/** Rejects a malformed id before it ever reaches PostgreSQL. */
+function assertItemId(id) {
+  if (!isUuid(id)) throw ApiError.badRequest('Invalid item id');
+  return id;
 }
 
 function parsePagination(query) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const rawLimit = Number.parseInt(query.limit, 10) || 12;
   const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, rawLimit));
-  return { page, limit, skip: (page - 1) * limit };
+  return { page, limit };
+}
+
+/** Keeps only known filter values, so junk in the query string is ignored. */
+function parseFilters(query) {
+  const filters = {};
+  if (typeof query.q === 'string' && query.q.trim()) filters.q = query.q.trim();
+  if (CATEGORIES.includes(query.category)) filters.category = query.category;
+  if (LOCATIONS.includes(query.location)) filters.location = query.location;
+  if (LISTING_TYPES.includes(query.type)) filters.type = query.type;
+  if (ITEM_STATUSES.includes(query.status)) filters.status = query.status;
+  if (query.from) filters.from = query.from;
+  if (query.to) filters.to = query.to;
+  return filters;
 }
 
 /**
@@ -58,14 +46,11 @@ function parsePagination(query) {
  * Public, paginated listing with keyword search, filters and sorting.
  */
 const listItems = asyncHandler(async (req, res) => {
-  const filter = buildFilter(req.query);
-  const { page, limit, skip } = parsePagination(req.query);
-  const sort = SORT_OPTIONS[req.query.sort] || SORT_OPTIONS.newest;
+  const filters = parseFilters(req.query);
+  const { page, limit } = parsePagination(req.query);
+  const sort = SORT_OPTIONS[req.query.sort] ? req.query.sort : 'newest';
 
-  const [items, total] = await Promise.all([
-    Item.find(filter).sort(sort).skip(skip).limit(limit).populate('owner', OWNER_FIELDS),
-    Item.countDocuments(filter),
-  ]);
+  const { items, total } = await itemRepository.list({ filters, sort, page, limit });
 
   res.json({
     success: true,
@@ -85,32 +70,25 @@ const listItems = asyncHandler(async (req, res) => {
 
 /** GET /api/items/mine - the signed-in user's own listings. */
 const listMyItems = asyncHandler(async (req, res) => {
-  const items = await Item.find({ owner: req.user._id }).sort({ createdAt: -1 });
+  const items = await itemRepository.listByOwner(req.user.id);
   res.json({ success: true, data: { items, total: items.length } });
 });
 
-/** GET /api/items/:id - single listing; counts a view for everyone but the owner. */
+/** GET /api/items/:id - single listing; counts a view. */
 const getItem = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) throw ApiError.badRequest('Invalid item id');
-
-  const item = await Item.findByIdAndUpdate(id, { $inc: { views: 1 } }, { new: true }).populate(
-    'owner',
-    OWNER_FIELDS
-  );
+  const id = assertItemId(req.params.id);
+  const item = await itemRepository.incrementViews(id);
   if (!item) throw ApiError.notFound('Item not found');
-
   res.json({ success: true, data: { item } });
 });
 
 /**
- * Validates the payload of a create/update request.
- * Works for both JSON bodies and multipart form fields (which are all strings).
+ * Validates a create/update payload. Works for JSON bodies and multipart
+ * form fields (where every value arrives as a string).
  */
 function validateItemPayload(body, { partial = false } = {}) {
   const errors = {};
   const payload = {};
-
   const has = (field) => Object.prototype.hasOwnProperty.call(body, field);
 
   if (has('title') || !partial) {
@@ -148,9 +126,14 @@ function validateItemPayload(body, { partial = false } = {}) {
   if (has('dateLostOrFound') || !partial) {
     const raw = body.dateLostOrFound;
     const date = raw ? new Date(raw) : null;
-    if (!date || Number.isNaN(date.getTime())) errors.dateLostOrFound = 'Enter a valid date';
-    else if (date > new Date()) errors.dateLostOrFound = 'Date cannot be in the future';
-    else payload.dateLostOrFound = date;
+    if (!date || Number.isNaN(date.getTime())) {
+      errors.dateLostOrFound = 'Enter a valid date';
+    } else if (date > new Date()) {
+      errors.dateLostOrFound = 'Date cannot be in the future';
+    } else {
+      // A `date` column wants YYYY-MM-DD, not a timestamp.
+      payload.dateLostOrFound = date.toISOString().slice(0, 10);
+    }
   }
 
   if (has('status')) {
@@ -175,63 +158,59 @@ function validateItemPayload(body, { partial = false } = {}) {
   return payload;
 }
 
-/** POST /api/items - protected. Accepts JSON or multipart/form-data with an image. */
+/** POST /api/items - protected. JSON or multipart/form-data with an image. */
 const createItem = asyncHandler(async (req, res) => {
   const payload = validateItemPayload(req.body || {});
-  if (req.file) payload.imageUrl = `/uploads/${req.file.filename}`;
+  const imageUrl = await storage.saveItemImage(req.file);
+  if (imageUrl) payload.imageUrl = imageUrl;
 
-  const item = await Item.create({ ...payload, owner: req.user._id });
-  await item.populate('owner', OWNER_FIELDS);
-
+  const item = await itemRepository.create(payload, req.user.id);
   res.status(201).json({ success: true, message: 'Listing created', data: { item } });
 });
 
 /** PATCH /api/items/:id - owner or admin only. */
 const updateItem = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) throw ApiError.badRequest('Invalid item id');
+  const id = assertItemId(req.params.id);
 
-  const item = await Item.findById(id);
-  if (!item) throw ApiError.notFound('Item not found');
+  const existing = await itemRepository.findById(id);
+  if (!existing) throw ApiError.notFound('Item not found');
 
-  const isOwner = item.owner.toString() === req.user._id.toString();
+  const isOwner = existing.owner.id === req.user.id;
   if (!isOwner && req.user.role !== 'admin') {
     throw ApiError.forbidden('You can only edit your own listings');
   }
 
   const payload = validateItemPayload(req.body || {}, { partial: true });
-  if (Object.keys(payload).length === 0 && !req.file) {
+  if (req.file) payload.imageUrl = await storage.saveItemImage(req.file);
+
+  if (Object.keys(payload).length === 0) {
     throw ApiError.badRequest('No valid fields to update');
   }
 
-  if (req.file) payload.imageUrl = `/uploads/${req.file.filename}`;
-  Object.assign(item, payload);
-  await item.save();
-  await item.populate('owner', OWNER_FIELDS);
+  const item = await itemRepository.update(id, payload);
+  if (!item) throw ApiError.notFound('Item not found');
+
+  // Only remove the old image once the new one is safely saved.
+  if (req.file && existing.imageUrl) await storage.deleteItemImage(existing.imageUrl);
 
   res.json({ success: true, message: 'Listing updated', data: { item } });
 });
 
-/** DELETE /api/items/:id - owner or admin only; removes the image file too. */
+/** DELETE /api/items/:id - owner or admin only. */
 const deleteItem = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) throw ApiError.badRequest('Invalid item id');
+  const id = assertItemId(req.params.id);
 
-  const item = await Item.findById(id);
-  if (!item) throw ApiError.notFound('Item not found');
+  const existing = await itemRepository.findById(id);
+  if (!existing) throw ApiError.notFound('Item not found');
 
-  const isOwner = item.owner.toString() === req.user._id.toString();
+  const isOwner = existing.owner.id === req.user.id;
   if (!isOwner && req.user.role !== 'admin') {
     throw ApiError.forbidden('You can only delete your own listings');
   }
 
-  if (item.imageUrl && item.imageUrl.startsWith('/uploads/')) {
-    const filePath = path.join(__dirname, '..', '..', 'public', item.imageUrl);
-    // Best effort: a missing file must not block the delete.
-    await fs.unlink(filePath).catch(() => {});
-  }
+  await itemRepository.remove(id);
+  await storage.deleteItemImage(existing.imageUrl);
 
-  await item.deleteOne();
   res.json({ success: true, message: 'Listing deleted' });
 });
 
@@ -242,5 +221,4 @@ module.exports = {
   createItem,
   updateItem,
   deleteItem,
-  buildFilter,
 };

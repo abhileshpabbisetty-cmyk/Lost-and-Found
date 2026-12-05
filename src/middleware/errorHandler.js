@@ -8,10 +8,19 @@ function notFound(req, _res, next) {
   next(new ApiError(404, `Route not found: ${req.method} ${req.originalUrl}`));
 }
 
+// PostgreSQL error codes we can translate into a helpful message.
+const PG_ERRORS = {
+  23505: { status: 409, message: 'That value is already in use' }, // unique_violation
+  23503: { status: 400, message: 'That record refers to something that does not exist' }, // fk_violation
+  23514: { status: 400, message: 'A value violates a database rule' }, // check_violation
+  '22P02': { status: 400, message: 'Invalid value format' }, // invalid_text_representation
+  '23502': { status: 400, message: 'A required field is missing' }, // not_null_violation
+};
+
 /**
- * Single place where every error becomes a JSON response.
- * Known error types are translated into friendly messages; anything else
- * is logged and reported as a generic 500 so internals never leak.
+ * Single place where every error becomes a JSON response. Known error types
+ * are translated; anything else is logged and reported generically so
+ * internals never leak in production.
  */
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, _next) {
@@ -19,27 +28,11 @@ function errorHandler(err, req, res, _next) {
   let message = err.message || 'Something went wrong';
   let details = err.details;
 
-  // Mongoose schema validation
-  if (err.name === 'ValidationError' && err.errors) {
-    statusCode = 400;
-    message = 'Validation failed';
-    details = Object.fromEntries(
-      Object.entries(err.errors).map(([field, e]) => [field, e.message])
-    );
-  }
-
-  // Bad ObjectId in the URL
-  if (err.name === 'CastError') {
-    statusCode = 400;
-    message = `Invalid value for ${err.path}`;
-  }
-
-  // Unique index violation
-  if (err.code === 11000) {
-    statusCode = 409;
-    const field = Object.keys(err.keyValue || {})[0] || 'field';
-    message = `That ${field} is already in use`;
-    details = err.keyValue;
+  if (err.code && PG_ERRORS[err.code]) {
+    const mapped = PG_ERRORS[err.code];
+    statusCode = mapped.status;
+    message = mapped.message;
+    if (err.detail) details = { database: err.detail };
   }
 
   // Malformed JSON body

@@ -1,0 +1,381 @@
+'use strict';
+
+/**
+ * End-to-end API test.
+ *
+ * Runs the real Express app against an in-memory PostgreSQL (pg-mem), so the
+ * whole flow - schema, SQL, validation, authentication, authorization - can be
+ * verified without needing a database server:
+ *
+ *   npm run test:api
+ *
+ * pg-mem does not implement every Postgres function, so the two the schema
+ * relies on (gen_random_uuid, char_length) are registered below. The SQL in
+ * src/repositories is executed unchanged.
+ */
+
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = 'postgres://test:test@127.0.0.1:5432/test';
+process.env.DB_SSL = 'false';
+process.env.JWT_SECRET = 'test-secret-used-only-by-the-api-test';
+
+const fs = require('fs');
+const path = require('path');
+const { randomUUID } = require('crypto');
+const { newDb, DataType } = require('pg-mem');
+
+let passed = 0;
+let failed = 0;
+
+function check(name, condition, extra = '') {
+  if (condition) {
+    passed += 1;
+    console.log(`  PASS  ${name}`);
+  } else {
+    failed += 1;
+    console.log(`  FAIL  ${name}${extra ? ` -> ${extra}` : ''}`);
+  }
+}
+
+function section(title) {
+  console.log(`\n${title}`);
+}
+
+async function main() {
+  // ---------------------------------------------------------------------
+  // 1. In-memory PostgreSQL
+  // ---------------------------------------------------------------------
+  const mem = newDb();
+  mem.public.registerFunction({
+    name: 'gen_random_uuid',
+    returns: DataType.uuid,
+    implementation: () => randomUUID(),
+    impure: true,
+  });
+  mem.public.registerFunction({
+    name: 'char_length',
+    args: [DataType.text],
+    returns: DataType.integer,
+    implementation: (value) => String(value).length,
+  });
+
+  const pgAdapter = mem.adapters.createPg();
+  const pool = new pgAdapter.Pool();
+
+  // Swap the real pool for the in-memory one before the app is loaded.
+  const db = require('../src/config/db');
+  db.query = (text, params = []) => pool.query(text, params);
+  db.ping = async () => (await pool.query('select now() as now')).rows[0].now;
+  db.close = async () => pool.end();
+
+  const schema = fs.readFileSync(path.join(__dirname, '..', 'src', 'db', 'schema.sql'), 'utf8');
+  await pool.query(schema);
+  console.log('[setup] schema applied to in-memory Postgres');
+
+  const app = require('../src/app');
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const api = async (method, url, { body, token, form } = {}) => {
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let payload;
+    if (form) {
+      payload = form;
+    } else if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(base + url, { method, headers, body: payload });
+    let json = null;
+    try {
+      json = await res.json();
+    } catch (_err) {
+      json = null;
+    }
+    return { status: res.status, body: json };
+  };
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------------
+  // 2. Health
+  // ---------------------------------------------------------------------
+  section('1. Health');
+  const health = await api('GET', '/api/health');
+  check('GET /api/health returns 200', health.status === 200);
+  const healthDb = await api('GET', '/api/health/db');
+  check('GET /api/health/db reports the database is up', healthDb.status === 200 && healthDb.body.data.database === 'up');
+
+  // ---------------------------------------------------------------------
+  // 3. Registration and login
+  // ---------------------------------------------------------------------
+  section('2. Registration and login');
+  const register = await api('POST', '/api/auth/register', {
+    body: { name: 'Test Student', email: 'student@test.edu', password: 'Password@123' },
+  });
+  check('register returns 201', register.status === 201, JSON.stringify(register.body));
+  check('register returns a token', typeof register.body?.data?.token === 'string');
+  check('register never returns the password', !('password' in (register.body?.data?.user || {})) && !('password_hash' in (register.body?.data?.user || {})));
+  check('new accounts get the user role', register.body?.data?.user?.role === 'user');
+
+  const duplicate = await api('POST', '/api/auth/register', {
+    body: { name: 'Test Student', email: 'STUDENT@test.edu', password: 'Password@123' },
+  });
+  check('duplicate email (different case) returns 409', duplicate.status === 409, `got ${duplicate.status}`);
+
+  const badRegister = await api('POST', '/api/auth/register', {
+    body: { name: 'A', email: 'nope', password: '123' },
+  });
+  check('invalid registration returns 400', badRegister.status === 400);
+  check('validation lists every bad field', ['name', 'email', 'password'].every((f) => badRegister.body?.errors?.[f]));
+
+  const login = await api('POST', '/api/auth/login', {
+    body: { email: 'student@test.edu', password: 'Password@123' },
+  });
+  check('login returns 200 with a token', login.status === 200 && typeof login.body?.data?.token === 'string');
+  const studentToken = login.body?.data?.token;
+
+  const wrongPassword = await api('POST', '/api/auth/login', {
+    body: { email: 'student@test.edu', password: 'WrongPassword1' },
+  });
+  check('wrong password returns 401', wrongPassword.status === 401);
+  check('failure message is generic', wrongPassword.body?.message === 'Invalid email or password');
+
+  const unknownEmail = await api('POST', '/api/auth/login', {
+    body: { email: 'nobody@test.edu', password: 'Password@123' },
+  });
+  check('unknown email returns the same 401 message', unknownEmail.body?.message === wrongPassword.body?.message);
+
+  const me = await api('GET', '/api/auth/me', { token: studentToken });
+  check('GET /api/auth/me works with a token', me.status === 200 && me.body?.data?.user?.email === 'student@test.edu');
+
+  const meNoToken = await api('GET', '/api/auth/me');
+  check('GET /api/auth/me without a token returns 401', meNoToken.status === 401);
+
+  const meBadToken = await api('GET', '/api/auth/me', { token: 'not.a.real.token' });
+  check('GET /api/auth/me with an invalid token returns 401', meBadToken.status === 401);
+
+  const profileUpdate = await api('PATCH', '/api/auth/me', {
+    token: studentToken,
+    body: { department: 'B.Tech Computer Science', phone: '9876543210' },
+  });
+  check('profile update returns 200', profileUpdate.status === 200);
+  check('profile update is persisted', profileUpdate.body?.data?.user?.department === 'B.Tech Computer Science');
+
+  // ---------------------------------------------------------------------
+  // 4. Create listings
+  // ---------------------------------------------------------------------
+  section('3. Creating listings');
+  const create = await api('POST', '/api/items', {
+    token: studentToken,
+    body: {
+      title: 'Black Dell Laptop Charger',
+      description: '65W Dell charger with a white sticker on the brick, left in the library.',
+      category: 'Electronics',
+      location: 'Central Library',
+      type: 'found',
+      dateLostOrFound: today,
+    },
+  });
+  check('create listing returns 201', create.status === 201, JSON.stringify(create.body));
+  check('listing is owned by the caller', create.body?.data?.item?.owner?.email === 'student@test.edu');
+  check('listing starts with status open', create.body?.data?.item?.status === 'open');
+  const itemId = create.body?.data?.item?.id;
+
+  const createNoAuth = await api('POST', '/api/items', {
+    body: { title: 'Nope', description: 'Should never be created.', category: 'Other', location: 'Other', type: 'lost', dateLostOrFound: today },
+  });
+  check('create without a token returns 401', createNoAuth.status === 401);
+
+  const createInvalid = await api('POST', '/api/items', {
+    token: studentToken,
+    body: { title: 'ab', description: 'short', category: 'Spaceships', location: 'Moon Base', type: 'stolen', dateLostOrFound: '2099-01-01' },
+  });
+  check('invalid listing returns 400', createInvalid.status === 400);
+  check(
+    'every invalid field is reported',
+    ['title', 'description', 'category', 'location', 'type', 'dateLostOrFound'].every((f) => createInvalid.body?.errors?.[f]),
+    JSON.stringify(createInvalid.body?.errors)
+  );
+
+  // A second and third listing so search, filters and pagination have data.
+  const second = await api('POST', '/api/items', {
+    token: studentToken,
+    body: {
+      title: 'Brown Leather Wallet',
+      description: 'Brown bi-fold wallet lost between the academic block and the bus stop.',
+      category: 'Wallets & Purses',
+      location: 'Main Academic Block',
+      type: 'lost',
+      dateLostOrFound: '2026-11-01',
+    },
+  });
+  check('second listing created', second.status === 201);
+
+  const third = await api('POST', '/api/items', {
+    token: studentToken,
+    body: {
+      title: 'Hostel Room Keys',
+      description: 'Two keys on a red keyring found outside the hostel block.',
+      category: 'Keys',
+      location: 'Hostel Block B',
+      type: 'found',
+      dateLostOrFound: '2026-11-15',
+    },
+  });
+  check('third listing created', third.status === 201);
+
+  // ---------------------------------------------------------------------
+  // 5. Retrieval, search, filters, sorting, pagination
+  // ---------------------------------------------------------------------
+  section('4. Retrieval, search, filters and sorting');
+  const all = await api('GET', '/api/items');
+  check('GET /api/items returns 200', all.status === 200);
+  check('all three listings are returned', all.body?.data?.items?.length === 3, `got ${all.body?.data?.items?.length}`);
+  check('pagination total is correct', all.body?.data?.pagination?.total === 3);
+
+  const search = await api('GET', '/api/items?q=charger');
+  check('keyword search finds the charger', search.body?.data?.items?.length === 1 && search.body.data.items[0].title.includes('Charger'));
+
+  const searchCase = await api('GET', '/api/items?q=WALLET');
+  check('keyword search is case-insensitive', searchCase.body?.data?.items?.length === 1);
+
+  const searchNone = await api('GET', '/api/items?q=spaceship');
+  check('keyword with no match returns an empty list', searchNone.body?.data?.items?.length === 0);
+
+  const filterType = await api('GET', '/api/items?type=lost');
+  check('filter by type=lost returns only lost items', filterType.body?.data?.items?.every((i) => i.type === 'lost'));
+
+  const filterCategory = await api('GET', '/api/items?category=Electronics');
+  check('filter by category works', filterCategory.body?.data?.items?.length === 1);
+
+  const filterLocation = await api('GET', '/api/items?location=Hostel%20Block%20B');
+  check('filter by campus location works', filterLocation.body?.data?.items?.length === 1);
+
+  const junkFilter = await api('GET', '/api/items?category=Spaceships&type=stolen');
+  check('unknown filter values are ignored, not fatal', junkFilter.status === 200 && junkFilter.body?.data?.items?.length === 3);
+
+  const sortDate = await api('GET', '/api/items?sort=date_desc');
+  const dates = sortDate.body?.data?.items?.map((i) => new Date(i.dateLostOrFound).getTime()) || [];
+  check(
+    'sort=date_desc orders by the lost/found date',
+    dates.length === 3 && dates.every((value, index) => index === 0 || dates[index - 1] >= value)
+  );
+
+  const sortTitle = await api('GET', '/api/items?sort=title_asc');
+  const titles = sortTitle.body?.data?.items?.map((i) => i.title) || [];
+  check('sort=title_asc orders alphabetically', titles.join('|') === [...titles].sort().join('|'));
+
+  const page = await api('GET', '/api/items?limit=2&page=2');
+  check('pagination returns the second page', page.body?.data?.items?.length === 1 && page.body?.data?.pagination?.pages === 2);
+
+  const single = await api('GET', `/api/items/${itemId}`);
+  check('GET /api/items/:id returns the listing', single.status === 200 && single.body?.data?.item?.id === itemId);
+  check('view counter increments', single.body?.data?.item?.views === 1);
+
+  const badId = await api('GET', '/api/items/not-a-uuid');
+  check('malformed id returns 400', badId.status === 400, `got ${badId.status}`);
+
+  const missing = await api('GET', '/api/items/00000000-0000-4000-8000-000000000000');
+  check('missing item returns 404', missing.status === 404, `got ${missing.status}`);
+
+  const mine = await api('GET', '/api/items/mine', { token: studentToken });
+  check('GET /api/items/mine returns my three listings', mine.body?.data?.items?.length === 3);
+
+  const mineNoAuth = await api('GET', '/api/items/mine');
+  check('GET /api/items/mine without a token returns 401', mineNoAuth.status === 401);
+
+  // ---------------------------------------------------------------------
+  // 6. Update and delete, plus ownership rules
+  // ---------------------------------------------------------------------
+  section('5. Update, delete and authorization');
+  const update = await api('PATCH', `/api/items/${itemId}`, {
+    token: studentToken,
+    body: { status: 'returned', description: 'Updated: the charger has been returned to its owner.' },
+  });
+  check('owner can update the listing', update.status === 200);
+  check('updated status is stored', update.body?.data?.item?.status === 'returned');
+  check('updated description is stored', update.body?.data?.item?.description.startsWith('Updated'));
+
+  const badStatus = await api('PATCH', `/api/items/${itemId}`, { token: studentToken, body: { status: 'teleported' } });
+  check('invalid status returns 400', badStatus.status === 400);
+
+  const emptyUpdate = await api('PATCH', `/api/items/${itemId}`, { token: studentToken, body: {} });
+  check('empty update returns 400', emptyUpdate.status === 400);
+
+  const updateNoAuth = await api('PATCH', `/api/items/${itemId}`, { body: { status: 'closed' } });
+  check('update without a token returns 401', updateNoAuth.status === 401);
+
+  // A second user must not be able to touch the first user's listing.
+  const other = await api('POST', '/api/auth/register', {
+    body: { name: 'Other Student', email: 'other@test.edu', password: 'Password@123' },
+  });
+  const otherToken = other.body?.data?.token;
+
+  const forbiddenUpdate = await api('PATCH', `/api/items/${itemId}`, { token: otherToken, body: { status: 'closed' } });
+  check("another user cannot update someone else's listing (403)", forbiddenUpdate.status === 403, `got ${forbiddenUpdate.status}`);
+
+  const forbiddenDelete = await api('DELETE', `/api/items/${itemId}`, { token: otherToken });
+  check("another user cannot delete someone else's listing (403)", forbiddenDelete.status === 403, `got ${forbiddenDelete.status}`);
+
+  const otherMine = await api('GET', '/api/items/mine', { token: otherToken });
+  check('a new user starts with no listings', otherMine.body?.data?.items?.length === 0);
+
+  // Admin created directly in the database (never through the API).
+  const bcrypt = require('bcryptjs');
+  const userRepository = require('../src/repositories/userRepository');
+  const adminRow = await userRepository.create({
+    name: 'Portal Admin',
+    email: 'admin@test.edu',
+    passwordHash: await bcrypt.hash('Admin@12345', 10),
+    role: 'admin',
+  });
+  check('admin account created directly in the database', adminRow.role === 'admin');
+
+  const adminLogin = await api('POST', '/api/auth/login', {
+    body: { email: 'admin@test.edu', password: 'Admin@12345' },
+  });
+  const adminToken = adminLogin.body?.data?.token;
+  check('admin can log in', adminLogin.status === 200);
+
+  const adminUpdate = await api('PATCH', `/api/items/${itemId}`, { token: adminToken, body: { status: 'closed' } });
+  check('admin can update any listing', adminUpdate.status === 200 && adminUpdate.body?.data?.item?.status === 'closed');
+
+  const remove = await api('DELETE', `/api/items/${itemId}`, { token: studentToken });
+  check('owner can delete the listing', remove.status === 200);
+
+  const gone = await api('GET', `/api/items/${itemId}`);
+  check('deleted listing returns 404', gone.status === 404);
+
+  const removeAgain = await api('DELETE', `/api/items/${itemId}`, { token: studentToken });
+  check('deleting twice returns 404', removeAgain.status === 404);
+
+  // ---------------------------------------------------------------------
+  // 7. Miscellaneous
+  // ---------------------------------------------------------------------
+  section('6. Metadata and error handling');
+  const meta = await api('GET', '/api/meta/options');
+  check('GET /api/meta/options returns categories and locations', meta.body?.data?.categories?.length > 0 && meta.body?.data?.locations?.length > 0);
+
+  const unknown = await api('GET', '/api/does-not-exist');
+  check('unknown API route returns 404 JSON', unknown.status === 404 && unknown.body?.success === false);
+
+  const malformed = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{ not json',
+  });
+  check('malformed JSON returns 400', malformed.status === 400);
+
+  console.log(`\nResult: ${passed} passed, ${failed} failed\n`);
+  server.close();
+  await db.close().catch(() => {});
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+main().catch((err) => {
+  console.error('API test crashed:', err);
+  process.exit(1);
+});

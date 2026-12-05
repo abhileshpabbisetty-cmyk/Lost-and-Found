@@ -3,19 +3,15 @@
 const ApiError = require('./ApiError');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Removes characters that would change the meaning of a RegExp. */
-function escapeRegex(text) {
-  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function isUuid(value) {
+  return typeof value === 'string' && UUID_RE.test(value);
 }
 
 /**
- * Collects field errors and throws a single 400 with all of them,
- * so the client can show every problem at once.
+ * Collects field errors and throws a single 400 containing all of them,
+ * so the client can highlight every problem at once.
  */
 function assertValid(errors) {
   if (Object.keys(errors).length > 0) {
@@ -51,11 +47,4 @@ function validateLogin(body) {
   return { email, password };
 }
 
-module.exports = {
-  EMAIL_RE,
-  escapeRegex,
-  isPlainObject,
-  assertValid,
-  validateRegister,
-  validateLogin,
-};
+module.exports = { EMAIL_RE, UUID_RE, isUuid, assertValid, validateRegister, validateLogin };

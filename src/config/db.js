@@ -1,26 +1,41 @@
 'use strict';
 
-const mongoose = require('mongoose');
+/**
+ * PostgreSQL connection pool (Supabase).
+ *
+ * Repositories call `db.query(...)` rather than importing `pg` directly, which
+ * keeps the SQL in one place and lets the integration tests swap in an
+ * in-memory database (see scripts/api-test.js).
+ */
+
+const { Pool } = require('pg');
 const config = require('./env');
 
-// Mongoose 8 no longer needs useNewUrlParser / useUnifiedTopology.
-mongoose.set('strictQuery', true);
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  ssl: config.dbSsl ? { rejectUnauthorized: false } : false,
+  max: Number(process.env.PG_POOL_MAX) || 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+});
 
-/**
- * Connects to MongoDB. Resolves when the connection is ready,
- * rejects when the server cannot be reached.
- */
-async function connectDB(uri = config.mongoUri) {
-  const conn = await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 10000,
-  });
+pool.on('error', (err) => {
   // eslint-disable-next-line no-console
-  console.log(`[db] connected to ${conn.connection.host}/${conn.connection.name}`);
-  return conn;
+  console.error('[db] unexpected idle client error:', err.message);
+});
+
+async function query(text, params = []) {
+  return pool.query(text, params);
 }
 
-async function disconnectDB() {
-  await mongoose.connection.close();
+/** Cheap round-trip used by the readiness endpoint. */
+async function ping() {
+  const { rows } = await pool.query('select now() as now');
+  return rows[0].now;
 }
 
-module.exports = { connectDB, disconnectDB, mongoose };
+async function close() {
+  await pool.end();
+}
+
+module.exports = { query, ping, close, pool };

@@ -1,27 +1,25 @@
 {
   "name": "campus-lost-and-found",
   "version": "1.0.0",
-  "description": "Campus Lost and Found Portal - full-stack MERN-style web application (Node.js, Express, MongoDB, vanilla ES6 frontend)",
+  "description": "Campus Lost and Found Portal - full-stack web application (Node.js, Express, Supabase Postgres, vanilla ES6 frontend)",
   "main": "server.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "db:init": "node scripts/db-init.js",
     "seed": "node src/seed/seed.js",
-    "smoke": "node scripts/smoke-test.js"
+    "smoke": "node scripts/smoke-test.js",
+    "test:api": "node scripts/api-test.js"
   },
-  "keywords": [
-    "lost-and-found",
-    "express",
-    "mongodb",
-    "campus"
-  ],
+  "keywords": ["lost-and-found", "express", "postgres", "supabase", "campus"],
   "author": "Abhilesh Pabbisetty",
   "license": "MIT",
   "engines": {
     "node": ">=18.0.0"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -29,8 +27,11 @@
     "express-rate-limit": "^7.4.0",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.6.1",
     "morgan": "^1.10.0",
-    "multer": "^2.5.0"
+    "multer": "^2.0.2",
+    "pg": "^8.12.3"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.5"
   }
 }

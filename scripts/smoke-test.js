@@ -2,7 +2,7 @@
 
 /**
  * Smoke test - runs the Express app without a database and checks the routes
- * that must work regardless of Mongo state: health, static pages, request
+ * that must work regardless of database state: health, static pages, request
  * validation, authentication guards and 404 handling.
  *
  *   npm run smoke
@@ -95,7 +95,7 @@ async function main() {
   });
   check('POST /api/items without a token returns 401', createNoToken.status === 401, `got ${createNoToken.status}`);
 
-  const deleteNoToken = await call('/api/items/64b7f1c2a1b2c3d4e5f60718', { method: 'DELETE' });
+  const deleteNoToken = await call('/api/items/00000000-0000-4000-8000-000000000000', { method: 'DELETE' });
   check('DELETE /api/items/:id without a token returns 401', deleteNoToken.status === 401, `got ${deleteNoToken.status}`);
 
   console.log('\n5. 404 handling');

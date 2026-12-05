@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Campus Lost and Found Portal - API",
-    "description": "API test suite for the Campus Lost and Found Portal (Sai University Web Technology project). Covers successful requests, invalid input, item retrieval and updates, claim-style ownership checks and unauthorized access.",
+    "description": "API test suite for the Campus Lost and Found Portal (Sai University Web Technology project). Runs against the Express API backed by Supabase PostgreSQL. Covers successful requests, invalid input, item retrieval and updates, authorization rules and unauthorized access.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -52,6 +52,37 @@
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('API reports success', () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Database readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health/db",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                "db"
+              ]
+            },
+            "description": "Confirms the API can reach Supabase PostgreSQL. Returns 503 when the database is unreachable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Database is reported up', () => pm.expect(pm.response.json().data.database).to.eql('up'));"
                 ]
               }
             }
@@ -548,17 +579,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/items/64b7f1c2a1b2c3d4e5f60718",
+              "raw": "{{baseUrl}}/api/items/00000000-0000-4000-8000-000000000000",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "items",
-                "64b7f1c2a1b2c3d4e5f60718"
+                "00000000-0000-4000-8000-000000000000"
               ]
             },
-            "description": "A well-formed ObjectId that does not exist returns 404."
+            "description": "A well-formed UUID that does not exist returns 404."
           },
           "event": [
             {

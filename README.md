@@ -6,10 +6,11 @@ they have found, search listings by keyword and campus location, and manage thei
 Built for the **Web Technology and Internet Programming** individual project
 (B.Tech Computer Science, School of Computing and Data Science, Sai University).
 
-> **Status: Phase 1 complete.** The application is fully runnable: authentication, item reporting,
-> search and filters, item management and the user dashboard all work against a real MongoDB
-> database. Phase 2 (claims workflow, admin dashboard, charts, deployment) is described in
-> [`docs/PHASE-1.md`](docs/PHASE-1.md).
+- **Database:** Supabase (PostgreSQL)
+- **Hosting:** Render (Node.js web service)
+- **Status:** Phase 1 complete — authentication, reporting, search and the user dashboard all work
+  against the live database. Phase 2 (claims workflow, admin dashboard, charts) is described in
+  [`docs/PHASE-1.md`](docs/PHASE-1.md).
 
 ---
 
@@ -20,94 +21,102 @@ Built for the **Web Technology and Internet Programming** individual project
 | Home page with recent items and search | `public/index.html`, `public/js/pages/home.js` | Done |
 | Registration, login, logout, protected access | `src/controllers/authController.js`, `public/js/auth.js` | Done |
 | Lost and found report form (name, category, description, location, date, image) | `public/report.html` | Done |
-| Search by keyword, filter by category / location / type / status, sorting | `src/controllers/itemController.js`, `public/browse.html` | Done |
+| Search by keyword, filter by category / location / type / status, sorting | `src/repositories/itemRepository.js`, `public/browse.html` | Done |
 | User dashboard: view and manage personal listings | `public/dashboard.html` | Done |
-| Claim management (submit / review / approve / reject) | Model defined, routes in Phase 2 | Phase 2 |
+| Claim management (submit / review / approve / reject) | Table created; routes in Phase 2 | Phase 2 |
 | Admin dashboard with statistics | In Phase 2 | Phase 2 |
 | 10+ sample records | `src/seed/seed.js` (14 listings) | Done |
-| Postman test suite | `postman/Campus-Lost-and-Found.postman_collection.json` (26 requests) | Done |
+| Postman test suite | `postman/Campus-Lost-and-Found.postman_collection.json` (27 requests) | Done |
 
 ## 2. Technology stack
 
-- **Frontend** — HTML5, CSS3, JavaScript ES6 modules. No framework and no build step.
-- **Backend** — Node.js and Express.js with a layered structure (routes → controllers → models).
-- **Database** — MongoDB with Mongoose (ODM), persistent storage with indexes.
-- **Authentication** — JSON Web Tokens (Bearer) with bcrypt password hashing.
-- **API testing** — Postman collection with automated assertions.
-- **Version control** — Git and GitHub.
+| Layer | Choice |
+|---|---|
+| Frontend | HTML5, CSS3, JavaScript ES6 modules — no framework, no build step |
+| Backend | Node.js 18+ and Express.js, layered as routes → controllers → repositories |
+| Database | Supabase PostgreSQL, accessed with the `pg` driver and plain SQL |
+| Authentication | JSON Web Tokens (Bearer) with bcrypt password hashing |
+| Image storage | Supabase Storage bucket (falls back to `public/uploads` locally) |
+| API testing | Postman collection with assertions, plus an automated test suite |
+| Hosting | Render (blueprint included: `render.yaml`) |
+| Version control | Git and GitHub |
 
 ## 3. Project structure
 
 ```
 campus-lost-and-found/
-├── server.js                  # entry point: connect to Mongo, start Express
+├── server.js                    # entry point: verify the database, start Express
+├── render.yaml                  # Render blueprint (secrets are filled in the dashboard)
 ├── src/
-│   ├── app.js                 # Express app: security, parsing, routes, static files, errors
+│   ├── app.js                   # Express app: security, parsing, routes, static files, errors
+│   ├── constants.js             # categories, locations, statuses shared by API and UI
 │   ├── config/
-│   │   ├── env.js             # reads and validates environment variables once
-│   │   └── db.js              # Mongoose connection helpers
-│   ├── models/
-│   │   ├── constants.js       # categories, locations, statuses shared by API + UI
-│   │   ├── User.js            # account schema, password hashing, safe JSON output
-│   │   ├── Item.js            # listing schema with validation and indexes
-│   │   └── Claim.js           # claim schema (workflow wired up in Phase 2)
-│   ├── controllers/
-│   │   ├── authController.js  # register, login, logout, me, update profile
-│   │   └── itemController.js  # list, search, get, create, update, delete
-│   ├── middleware/
-│   │   ├── auth.js            # protect, optionalAuth, restrictTo(role)
-│   │   ├── upload.js          # multer image upload with type/size checks
-│   │   └── errorHandler.js    # 404 + single JSON error translator
-│   ├── routes/                # authRoutes, itemRoutes, metaRoutes, index
-│   ├── utils/                 # ApiError, asyncHandler, validators
-│   └── seed/seed.js           # demo accounts + 14 sample listings
-├── public/                    # the frontend served by Express
-│   ├── index.html             # home
-│   ├── browse.html            # search + filters
-│   ├── item.html              # item detail
-│   ├── report.html            # create / edit a listing
+│   │   ├── env.js               # reads and validates environment variables once
+│   │   └── db.js                # PostgreSQL connection pool + query helper
+│   ├── db/schema.sql            # tables, indexes, constraints and the item_stats view
+│   ├── repositories/            # every SQL statement lives here
+│   │   ├── userRepository.js
+│   │   └── itemRepository.js
+│   ├── controllers/             # request handling, validation, HTTP status codes
+│   │   ├── authController.js
+│   │   └── itemController.js
+│   ├── services/storage.js      # Supabase Storage upload/delete (local disk fallback)
+│   ├── middleware/              # auth guards, image upload, error translation
+│   ├── routes/                  # auth, items, meta, health
+│   ├── utils/                   # ApiError, asyncHandler, validators
+│   └── seed/seed.js             # demo accounts + 14 sample listings
+├── public/                      # the frontend served by Express
+│   ├── index.html               # home
+│   ├── browse.html              # search + filters
+│   ├── item.html                # item detail
+│   ├── report.html              # create / edit a listing
 │   ├── login.html, register.html
-│   ├── dashboard.html         # user dashboard
-│   ├── css/styles.css         # design system + responsive layout
+│   ├── dashboard.html           # user dashboard
+│   ├── css/styles.css           # design system + responsive layout
 │   └── js/
-│       ├── api.js             # fetch wrapper, token handling, typed errors
-│       ├── auth.js            # session helpers, header rendering, guards
-│       ├── ui.js              # escaping, dates, badges, cards, toasts
-│       └── pages/             # one module per page
-├── scripts/smoke-test.js      # route/validation/security smoke test
-├── postman/                   # Postman collection (26 requests with assertions)
-└── docs/PHASE-1.md            # phase scope, API reference, next steps
+│       ├── api.js               # fetch wrapper, token handling, typed errors
+│       ├── auth.js              # session helpers, header rendering, route guards
+│       ├── ui.js                # escaping, dates, badges, cards, toasts
+│       └── pages/               # one module per page
+├── scripts/
+│   ├── db-init.js               # applies src/db/schema.sql
+│   ├── api-test.js              # 63 end-to-end API checks against in-memory Postgres
+│   └── smoke-test.js            # 23 route, validation and security checks
+├── postman/                     # Postman collection with assertions
+└── docs/
+    ├── DEPLOYMENT.md            # Supabase + Render, step by step
+    └── PHASE-1.md               # scope, data model, Phase 2 plan
 ```
 
-## 4. Getting started
+## 4. Run it locally
 
-### Prerequisites
-
-- Node.js 18 or newer
-- MongoDB running locally, **or** a free MongoDB Atlas cluster
-
-### Steps
+**Prerequisites:** Node.js 18+ and a PostgreSQL database. The easiest is a free
+[Supabase](https://supabase.com) project; a local `postgres` works too.
 
 ```bash
 # 1. install dependencies
 npm install
 
-# 2. create your environment file
+# 2. configure the environment
 cp .env.example .env
-#    then edit .env and set MONGODB_URI and JWT_SECRET
+#    then set DATABASE_URL (and the Supabase Storage values if you want uploads)
 
-# 3. load the demo accounts and 14 sample listings
+# 3. create the tables
+npm run db:init
+
+# 4. add demo accounts and 14 sample listings
 npm run seed
 
-# 4. start the server
+# 5. start
 npm start          # http://localhost:5000
-# or, with automatic restart on file changes:
+# or with automatic restart:
 npm run dev
 ```
 
-Open <http://localhost:5000>.
+Open <http://localhost:5000>. Check the database link with
+<http://localhost:5000/api/health/db>.
 
-### Demo accounts created by the seed script
+### Demo accounts
 
 | Role | Email | Password |
 |---|---|---|
@@ -115,28 +124,53 @@ Open <http://localhost:5000>.
 | Student | `abhilesh@saiuniversity.edu` | `Student@12345` |
 | Student | `riya@saiuniversity.edu` | `Student@12345` |
 
-Useful seed commands:
-
-```bash
-npm run seed            # add demo data, keep anything already there
-npm run seed -- --reset # wipe users, items and claims first
-```
+`npm run seed -- --reset` wipes users, items and claims first.
 
 ### Environment variables
 
 | Variable | Required | Description |
 |---|---|---|
-| `PORT` | no | Port the server listens on (default `5000`) |
+| `DATABASE_URL` | **yes** | Supabase PostgreSQL connection string (pooler URI) |
+| `JWT_SECRET` | **yes** | Secret used to sign tokens — `openssl rand -hex 32` |
+| `PORT` | no | Port to listen on (Render sets it automatically) |
 | `NODE_ENV` | no | `development` or `production` |
-| `MONGODB_URI` | **yes** | MongoDB connection string |
-| `JWT_SECRET` | **yes** | Secret used to sign tokens — use a long random string |
-| `JWT_EXPIRES_IN` | no | Token lifetime (default `7d`) |
-| `CORS_ORIGIN` | no | Comma-separated list of allowed browser origins |
-| `MAX_UPLOAD_MB` | no | Maximum image upload size (default `2`) |
+| `DB_SSL` | no | Force TLS on/off; auto-detected from the host |
+| `JWT_EXPIRES_IN` | no | Token lifetime, default `7d` |
+| `SUPABASE_URL` | for uploads | Project URL, e.g. `https://xyz.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | for uploads | **Secret.** Server-side only, never in the browser |
+| `SUPABASE_STORAGE_BUCKET` | no | Bucket name, default `item-images` |
+| `CORS_ORIGIN` | no | Comma-separated allowed browser origins |
+| `MAX_UPLOAD_MB` | no | Maximum image size, default `2` |
 
-## 5. API reference
+If `SUPABASE_URL` and the service role key are absent, uploads are written to
+`public/uploads` instead — fine for local work, not for Render, where the
+filesystem is wiped on every deploy.
 
-Base URL: `http://localhost:5000/api`
+## 5. Deploy
+
+Full walkthrough: **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
+
+Short version:
+
+1. Create a Supabase project, run `src/db/schema.sql` in the SQL editor.
+2. Create a **public** Storage bucket named `item-images`.
+3. On Render, choose **New + → Blueprint** and pick this repository; `render.yaml`
+   defines the service and asks for the four secrets (`DATABASE_URL`,
+   `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+4. Run `npm run seed` once against the production database.
+5. Confirm `/api/health/db` reports `database: up`.
+
+## 6. API reference
+
+Base URL: `https://<your-app>.onrender.com/api`
+
+### System
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Liveness — never touches the database |
+| GET | `/health/db` | Readiness — 200 when PostgreSQL answers, 503 when not |
+| GET | `/meta/options` | Categories, locations, statuses and sort options for the UI |
 
 ### Authentication
 
@@ -163,24 +197,33 @@ Base URL: `http://localhost:5000/api`
 
 | Parameter | Example | Notes |
 |---|---|---|
-| `q` | `charger` | Case-insensitive search over title, description and exact spot |
-| `category` | `Electronics` | Must match a value from `constants.js` |
-| `location` | `Central Library` | Must match a campus building |
+| `q` | `charger` | Case-insensitive match on title, description and exact spot |
+| `category` | `Electronics` | Must be one of the values in `src/constants.js` |
+| `location` | `Central Library` | Campus building |
 | `type` | `lost` / `found` | |
 | `status` | `open` / `claimed` / `returned` / `closed` | |
+| `from`, `to` | `2026-11-01` | Date range on the lost/found date |
 | `sort` | `newest`, `oldest`, `date_desc`, `date_asc`, `title_asc` | `date_*` is the custom feature |
 | `page`, `limit` | `2`, `12` | `limit` is capped at 50 |
+
+Unknown filter values are ignored rather than rejected, so a stale bookmark
+still renders results.
+
+### Response shape
+
+```json
+{ "success": true,  "message": "...", "data": { } }
+{ "success": false, "message": "...", "errors": { "field": "reason" } }
+```
 
 ### Example
 
 ```bash
-# log in and capture the token
-TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
+TOKEN=$(curl -s -X POST https://your-app.onrender.com/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"abhilesh@saiuniversity.edu","password":"Student@12345"}' | jq -r '.data.token')
 
-# create a listing with an image
-curl -X POST http://localhost:5000/api/items \
+curl -X POST https://your-app.onrender.com/api/items \
   -H "Authorization: Bearer $TOKEN" \
   -F 'title=Black Dell Charger' \
   -F 'description=65W charger with a white sticker on the brick.' \
@@ -191,62 +234,76 @@ curl -X POST http://localhost:5000/api/items \
   -F 'image=@charger.jpg'
 ```
 
-Every response follows the same shape:
+## 7. Database design
 
-```json
-{ "success": true,  "message": "...", "data": { } }
-{ "success": false, "message": "...", "errors": { "field": "reason" } }
-```
+Three tables, defined in [`src/db/schema.sql`](src/db/schema.sql):
 
-## 6. Custom feature
+**`users`** — `id` (uuid), `name`, `email` (unique, case-insensitive index on `lower(email)`),
+`password_hash`, `role` (`user` / `admin`), `department`, `phone`, `is_active`, timestamps.
 
-**Sorting by the date the item was lost or found** (`sort=date_desc` / `sort=date_asc`).
-Every other sort option orders by when a listing was *posted*; this one orders by the event itself,
-which is what a person hunting for their wallet actually cares about. It is implemented as a
-whitelisted sort map in `src/models/constants.js`, so an arbitrary field can never be injected into
-the query, and it is exposed in the browse page's "Sort by" dropdown.
+**`items`** — `id`, `owner_id` → users (cascade delete), `title`, `description`, `category`,
+`location`, `location_detail`, `type` (`lost` / `found`), `date_lost_or_found`, `status`
+(`open` / `claimed` / `returned` / `closed`), `image_url`, `contact_info`, `views`, timestamps.
+Indexes on `(type, status, created_at desc)`, `category`, `location`, `owner_id` and
+`date_lost_or_found`.
 
-## 7. Security measures
+**`claims`** — `id`, `item_id`, `claimant_id`, `message`, `proof`, `status`
+(`pending` / `approved` / `rejected`), reviewer fields, timestamps, with a unique constraint on
+`(item_id, claimant_id)` so one person cannot claim the same item twice. The workflow ships in Phase 2.
 
-- Passwords hashed with bcrypt (10 salt rounds); the field is `select: false` so it never leaves the database by accident.
-- JWT Bearer authentication with a 7-day expiry; protected routes verify the token **and** reload the user, so a deleted or deactivated account is rejected immediately.
-- Role-based authorization: only the owner or an admin may edit or delete a listing. The admin role cannot be self-assigned through the registration endpoint.
-- Rate limiting on `/api/auth/*` (30 requests per 15 minutes per IP) to slow down brute-force attempts.
-- Input validation on every write, mirrored in the browser for instant feedback; Mongoose schema validation acts as the second line of defence.
-- Query safety: keyword search escapes regular-expression characters, and filters/sorts are matched against whitelists.
-- Uploads restricted to JPEG/PNG/WEBP/GIF, capped at 2 MB, stored under a random filename with a checked extension.
+Constraints are enforced twice: by the application (friendly field-level errors) and by the database
+(`check` constraints, foreign keys, unique indexes).
+
+Row Level Security is intentionally not used: the API connects as the database owner and authorises
+every request in Express, so RLS would add a second, redundant layer. If you ever expose Supabase's
+REST API directly to the browser, enable RLS and write policies for it.
+
+## 8. Custom feature
+
+**Sorting by the date an item was lost or found** (`sort=date_desc` / `sort=date_asc`).
+Every other sort orders by when a listing was *posted*; this one orders by the event itself, which is
+what someone hunting for their wallet actually cares about. It is a whitelisted entry in the sort map
+in `src/repositories/itemRepository.js`, so no caller can inject an arbitrary `ORDER BY`, and it is
+exposed in the browse page's "Sort by" dropdown.
+
+## 9. Security measures
+
+- Passwords hashed with bcrypt (10 salt rounds); `password_hash` is never selected into an API response.
+- JWT Bearer auth with a 7-day expiry; every protected route re-reads the user from the database, so a deleted or deactivated account is rejected at once.
+- Owner-or-admin authorization on update and delete; the admin role cannot be self-assigned through registration.
+- Rate limiting on `/api/auth/*` (30 requests per 15 minutes per IP).
+- Every SQL statement is parameterised (`$1`, `$2`, …); sort and filter values are whitelisted, so there is no string concatenation of user input anywhere.
+- Uploads restricted to JPEG/PNG/WEBP/GIF, capped at 2 MB, renamed with a random name and a checked extension, and stored outside the app directory.
 - Helmet security headers with an explicit Content-Security-Policy (no inline scripts or styles).
-- Login failures return one generic message so the endpoint cannot be used to discover registered emails.
-- Central error handler: internal stack traces are only included outside production.
+- Login failures return one generic message, so the endpoint cannot be used to enumerate accounts.
+- Central error handler: database error codes are translated to safe messages and stack traces never reach production responses.
+- The Supabase service role key lives only in server-side environment variables.
 
-## 8. Testing
+## 10. Testing
 
 ```bash
-npm run smoke
+npm run test:api   # 63 end-to-end API checks
+npm run smoke      # 23 route, validation and security checks
 ```
 
-Runs 23 checks against the live Express app without needing a database: health endpoint, every page
-served, CSS/JS delivered, security headers present, validation returning 400 with field errors,
-malformed JSON handling, 401 guards on every protected route, and JSON 404s for unknown API paths.
+`npm run test:api` boots the real Express app against an **in-memory PostgreSQL** (`pg-mem`),
+applies `src/db/schema.sql`, and runs the complete flow: registration, duplicate email, login
+success and failure, profile update, listing creation with full validation, keyword search, every
+filter, date and title sorting, pagination, view counting, owner updates, cross-user 403s, admin
+override, deletion and 404s. It needs no database server, so it also runs in CI.
 
-For the full API suite, import
+`npm run smoke` checks the app without touching the database at all: every page and asset is
+served, security headers are present, validation returns 400 with field errors, malformed JSON is
+handled, and every protected route returns 401 without a token.
+
+For the manual demonstration, import
 `postman/Campus-Lost-and-Found.postman_collection.json` into Postman, set `baseUrl`, run
-**Login (success)** once to capture the token, then run the whole collection. It contains 26
-requests with assertions covering successful calls, invalid input, retrieval, updates, unauthorized
-access and forbidden cross-user actions.
+**Login (success)** once to capture the token, then run the collection — 27 requests with assertions.
 
-## 9. Deployment notes
+## 11. AI assistance disclosure
 
-1. Create a free MongoDB Atlas cluster and copy the connection string into `MONGODB_URI`.
-2. Set `NODE_ENV=production`, a strong `JWT_SECRET` and `CORS_ORIGIN` on the host.
-3. Deploy to Render, Railway or a similar Node host; the start command is `npm start`.
-4. Run `npm run seed` once against the production database (or create an admin account manually).
-5. Uploaded images are written to `public/uploads`; on hosts with an ephemeral filesystem, mount a
-   volume or switch `src/middleware/upload.js` to a cloud storage driver.
-
-## 10. AI assistance disclosure
-
-As required by the project brief, AI assistance was used during development for scaffolding,
-boilerplate and documentation drafting. The code is written to be read and explained: every module
-carries comments describing *why* it exists, and the structure follows the standard
-routes → controllers → models layering so any part can be traced and modified during the viva.
+As required by the project brief, AI assistance was used for scaffolding, boilerplate and
+documentation drafting. The code is written to be read and explained: each module carries comments
+describing *why* it exists, SQL is isolated in `src/repositories/`, and the layering
+(routes → controllers → repositories → database) means any request can be traced end to end during
+the viva.

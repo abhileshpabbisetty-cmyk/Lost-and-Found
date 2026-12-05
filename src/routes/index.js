@@ -4,15 +4,27 @@ const express = require('express');
 const authRoutes = require('./authRoutes');
 const itemRoutes = require('./itemRoutes');
 const metaRoutes = require('./metaRoutes');
+const db = require('../config/db');
 
 const router = express.Router();
 
+/** Liveness check: is the process up? Never touches the database. */
 router.get('/health', (_req, res) => {
   res.json({
     success: true,
     message: 'Campus Lost and Found API is running',
     data: { uptime: process.uptime(), timestamp: new Date().toISOString() },
   });
+});
+
+/** Readiness check: can we reach PostgreSQL? Returns 503 when it cannot. */
+router.get('/health/db', async (_req, res) => {
+  try {
+    const now = await db.ping();
+    res.json({ success: true, data: { database: 'up', time: now } });
+  } catch (err) {
+    res.status(503).json({ success: false, message: `Database unavailable: ${err.message}` });
+  }
 });
 
 router.use('/auth', authRoutes);
