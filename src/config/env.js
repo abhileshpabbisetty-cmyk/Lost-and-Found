@@ -35,19 +35,12 @@ const config = {
     secret: required('JWT_SECRET', isProduction ? undefined : 'dev-only-insecure-secret-change-me'),
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
-  supabase: {
-    url: process.env.SUPABASE_URL || '',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-    bucket: process.env.SUPABASE_STORAGE_BUCKET || 'item-images',
-  },
   corsOrigin: (process.env.CORS_ORIGIN || '')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 2,
 };
-
-config.supabase.enabled = Boolean(config.supabase.url && config.supabase.serviceRoleKey);
 
 if (isProduction && config.jwt.secret.includes('change-me')) {
   // eslint-disable-next-line no-console

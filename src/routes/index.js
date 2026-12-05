@@ -4,6 +4,7 @@ const express = require('express');
 const authRoutes = require('./authRoutes');
 const itemRoutes = require('./itemRoutes');
 const metaRoutes = require('./metaRoutes');
+const imageController = require('../controllers/imageController');
 const db = require('../config/db');
 
 const router = express.Router();
@@ -26,6 +27,9 @@ router.get('/health/db', async (_req, res) => {
     res.status(503).json({ success: false, message: `Database unavailable: ${err.message}` });
   }
 });
+
+// Item photos, served straight out of Postgres.
+router.get('/images/:id', imageController.getImage);
 
 router.use('/auth', authRoutes);
 router.use('/items', itemRoutes);

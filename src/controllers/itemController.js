@@ -1,7 +1,7 @@
 'use strict';
 
 const itemRepository = require('../repositories/itemRepository');
-const storage = require('../services/storage');
+const images = require('../services/images');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { assertValid, isUuid } = require('../utils/validators');
@@ -161,10 +161,15 @@ function validateItemPayload(body, { partial = false } = {}) {
 /** POST /api/items - protected. JSON or multipart/form-data with an image. */
 const createItem = asyncHandler(async (req, res) => {
   const payload = validateItemPayload(req.body || {});
-  const imageUrl = await storage.saveItemImage(req.file);
-  if (imageUrl) payload.imageUrl = imageUrl;
 
-  const item = await itemRepository.create(payload, req.user.id);
+  let item = await itemRepository.create(payload, req.user.id);
+
+  // The image row needs the item id, so it is attached straight after the insert.
+  if (req.file) {
+    const imageUrl = await images.saveForItem(item.id, req.file);
+    item = await itemRepository.update(item.id, { imageUrl });
+  }
+
   res.status(201).json({ success: true, message: 'Listing created', data: { item } });
 });
 
@@ -181,17 +186,21 @@ const updateItem = asyncHandler(async (req, res) => {
   }
 
   const payload = validateItemPayload(req.body || {}, { partial: true });
-  if (req.file) payload.imageUrl = await storage.saveItemImage(req.file);
 
-  if (Object.keys(payload).length === 0) {
+  if (Object.keys(payload).length === 0 && !req.file) {
     throw ApiError.badRequest('No valid fields to update');
   }
 
-  const item = await itemRepository.update(id, payload);
-  if (!item) throw ApiError.notFound('Item not found');
+  let item = await itemRepository.update(id, payload);
 
-  // Only remove the old image once the new one is safely saved.
-  if (req.file && existing.imageUrl) await storage.deleteItemImage(existing.imageUrl);
+  if (req.file) {
+    const imageUrl = await images.saveForItem(id, req.file);
+    item = await itemRepository.update(id, { imageUrl });
+    // Only remove the previous image once the new one is safely stored.
+    if (existing.imageUrl) await images.removeByUrl(existing.imageUrl);
+  }
+
+  if (!item) throw ApiError.notFound('Item not found');
 
   res.json({ success: true, message: 'Listing updated', data: { item } });
 });
@@ -208,8 +217,8 @@ const deleteItem = asyncHandler(async (req, res) => {
     throw ApiError.forbidden('You can only delete your own listings');
   }
 
+  // The image row is removed automatically by ON DELETE CASCADE.
   await itemRepository.remove(id);
-  await storage.deleteItemImage(existing.imageUrl);
 
   res.json({ success: true, message: 'Listing deleted' });
 });

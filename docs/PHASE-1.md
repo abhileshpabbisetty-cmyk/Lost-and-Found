@@ -9,10 +9,11 @@ register, log in, post a listing, find it again, and manage it.
 
 - Express application with a layered structure (routes → controllers → repositories).
 - Supabase PostgreSQL, with the schema, constraints and indexes defined in `src/db/schema.sql`.
-- Three tables: `users`, `items`, `claims` (the claim table exists; its workflow is Phase 2).
+- Four tables: `users`, `items`, `item_images`, `claims` (the claim table exists; its workflow is Phase 2).
 - JWT authentication with bcrypt hashing, protected routes, owner/admin authorization and rate limiting.
 - REST API for auth and listings, with a single JSON error shape and a central error handler.
-- Image upload through multer (type and size checked) into a Supabase Storage bucket.
+- Image upload through multer (type and size checked), stored in the `item_images` table and
+  served from `GET /api/images/:id`.
 - Seed script: 3 demo accounts and 14 realistic sample listings.
 
 **Frontend**
@@ -26,7 +27,7 @@ register, log in, post a listing, find it again, and manage it.
 **Supporting material**
 
 - 27-request Postman collection with automated assertions.
-- End-to-end API test: 63 checks against an in-memory PostgreSQL, no server required.
+- End-to-end API test: 76 checks against an in-memory PostgreSQL, no server required.
 - Smoke test covering 23 route, validation and security checks.
 - Render blueprint (`render.yaml`) and a step-by-step deployment guide.
 - This document and the project README.
@@ -82,6 +83,19 @@ Defined in `src/db/schema.sql`. Constraints are enforced by the database as well
 | `views` | integer | incremented on each detail view |
 
 Indexes: `(type, status, created_at desc)`, `category`, `location`, `owner_id`, `date_lost_or_found`.
+
+### `item_images`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | primary key, used in the public URL |
+| `item_id` | uuid | → `items(id)`, `on delete cascade` |
+| `mime_type` | text | restricted to jpeg/png/webp/gif |
+| `byte_size` | integer | `check (byte_size between 1 and 5242880)` |
+| `data` | bytea | the image bytes |
+
+Photos are kept in the database because a deployed container's filesystem is wiped on every
+redeploy. Keeping the blob in its own table means listing queries never fetch it.
 
 ### `claims` (Phase 2 workflow)
 

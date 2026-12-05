@@ -1,100 +1,93 @@
 # Deploying: Supabase + Render
 
 The app is a normal Node.js web service, so it runs anywhere. This guide uses
-**Supabase** for PostgreSQL and image storage and **Render** to host the server.
+**Supabase** for PostgreSQL and **Render** to host the server.
 
 You need: a GitHub account with this repository pushed, a Supabase account and a
 Render account. Both have free tiers.
+
+There is no object-storage bucket to create: item photos are stored in PostgreSQL
+itself (the `item_images` table), so they survive redeploys.
 
 ---
 
 ## Step 1 — Create the Supabase project
 
 1. Go to <https://supabase.com/dashboard> and click **New project**.
-2. Name it `campus-lost-and-found`, choose a strong database password and pick the
-   region closest to your users (for India, `Mumbai / ap-south-1`).
-3. Wait for the project to finish provisioning (about two minutes).
+2. Name it `campus-lost-and-found`, choose a database password (letters and
+   numbers only avoids URL-encoding problems later) and pick the region closest
+   to your users — for India, `Mumbai / ap-south-1`.
+3. Wait for provisioning to finish (about two minutes). Keep the password safe;
+   the dashboard will not show it again.
 
-## Step 2 — Create the tables
+## Step 2 — Copy the connection string
 
-Open **SQL Editor → New query**, paste the whole contents of
-[`src/db/schema.sql`](../src/db/schema.sql) and click **Run**.
+**Project Settings → Database → Connection string → URI**, then switch the
+dropdown from **Direct connection** to **Connection pooling** (or **Session
+pooler**).
 
-You should see `Success. No rows returned`. The script creates `users`, `items`,
-`claims`, their indexes and the `item_stats` view. It is safe to run again.
+Use the pooler, not the direct host. On newer Supabase projects the direct host
+(`db.<ref>.supabase.co`) is IPv6-only, which fails on many networks with
+`getaddrinfo ENOTFOUND`, and a long-running server would exhaust the direct
+connection limit anyway.
 
-> Alternative: from your machine, put the connection string in `.env` and run
-> `npm run db:init`.
-
-## Step 3 — Create the image bucket
-
-1. Go to **Storage → New bucket**.
-2. Name it exactly `item-images` and switch **Public bucket** on.
-3. Save.
-
-Uploads are performed by the server with the service role key, so no extra
-storage policy is required. The bucket must be public so the `<img>` tags can
-load the returned URLs.
-
-## Step 4 — Copy the connection details
-
-**Project Settings → Database → Connection string → URI**, and copy the
-**Connection pooling** version (port `6543`). It looks like:
+The string looks like:
 
 ```
-postgresql://postgres.abcdefgh:[YOUR-PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:6543/postgres
+postgresql://postgres.abcdefgh:[YOUR-PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres
 ```
 
-Replace `[YOUR-PASSWORD]` with the database password from step 1.
+Replace `[YOUR-PASSWORD]` — including the brackets — with your real password. If
+the password contains `@ # / : ?`, URL-encode it (`@` → `%40`, `#` → `%23`).
 
-Also copy, from **Project Settings → API**:
+## Step 3 — Create the tables
 
-- **Project URL** → `SUPABASE_URL`
-- **service_role** secret key → `SUPABASE_SERVICE_ROLE_KEY`
+**SQL Editor → New query**, paste the whole contents of
+[`src/db/schema.sql`](../src/db/schema.sql) and click **Run**. It creates
+`users`, `items`, `claims`, `item_images`, their indexes and the `item_stats`
+view. Running it twice is safe.
 
-> The service role key bypasses row-level security. It belongs only in server
-> environment variables. Never put it in the frontend, the repository or a
-> screenshot.
+> Alternative: with `DATABASE_URL` set locally, `npm run db:init` does the same
+> thing from your terminal.
 
-## Step 5 — Deploy on Render
+## Step 4 — Deploy on Render
 
 1. Push this repository to GitHub.
-2. In Render: **New + → Blueprint**, pick the repository. Render finds
+2. In Render: **New + → Blueprint**, pick the repository. Render reads
    `render.yaml` and creates the service.
-3. Paste the values for the four secrets it asks for:
+3. Fill in the two secrets it asks for:
 
    | Variable | Value |
    |---|---|
-   | `DATABASE_URL` | the pooling URI from step 4 |
+   | `DATABASE_URL` | the pooling URI from step 2 |
    | `JWT_SECRET` | output of `openssl rand -hex 32` |
-   | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
-   | `SUPABASE_SERVICE_ROLE_KEY` | the service role key |
 
 4. Click **Apply**. The first build takes a couple of minutes.
 
 Without the Blueprint, the manual equivalent is: **New + → Web Service**, build
-command `npm install`, start command `npm start`, health check path `/api/health`,
-then add the same environment variables.
+command `npm install`, start command `npm start`, health check path
+`/api/health`, then add the same two environment variables.
 
-## Step 6 — Seed the demo data
+## Step 5 — Seed the demo data
 
 The database is empty after deployment, so add the demo accounts and the 14
 sample listings once. Either:
 
-- **From your machine** (simplest): create `.env` with the production
-  `DATABASE_URL` and run `npm run seed`; or
+- **From your machine**: put the production `DATABASE_URL` in `.env` and run
+  `npm run seed`; or
 - **From Render**: open the service → **Shell** → `npm run seed`.
 
 Both are idempotent, so running them twice will not duplicate anything.
 
-## Step 7 — Verify
+## Step 6 — Verify
 
-Open these on your deployed URL:
+On your deployed URL:
 
 - `/api/health` → `{"success":true,...}` — the service is alive.
 - `/api/health/db` → `{"success":true,"data":{"database":"up"}}` — PostgreSQL is reachable.
 - `/` → the home page with the seeded listings.
-- Log in with `admin@saiuniversity.edu` / `Admin@12345`.
+- Log in with `admin@saiuniversity.edu` / `Admin@12345`, then post one listing
+  **with a photo** and confirm it renders. That proves the image path end to end.
 
 ---
 
@@ -102,18 +95,32 @@ Open these on your deployed URL:
 
 | Symptom | Cause and fix |
 |---|---|
-| `Database unavailable` on `/api/health/db` | `DATABASE_URL` still contains `[YOUR-PASSWORD]`, or the password has characters that need URL-encoding (`@` → `%40`, `#` → `%23`). |
+| `getaddrinfo ENOTFOUND db.<ref>.supabase.co` | You copied the direct connection string; switch to the pooler (step 2). |
+| `Database unavailable` on `/api/health/db` | `DATABASE_URL` still contains `[YOUR-PASSWORD]`, or the password needs URL-encoding. |
+| `password authentication failed` | Wrong password, or the username is missing the `.project-ref` suffix the pooler requires. |
 | `self-signed certificate in certificate chain` | Set `DB_SSL=true` (already set by `render.yaml`). |
-| Images upload locally but disappear after a redeploy | `SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is missing, so the app fell back to the container's disk, which Render wipes. |
-| `password authentication failed` | Wrong database password, or you copied the direct `:5432` string while the project requires the pooler. |
+| `relation "users" does not exist` | Step 3 did not run against this database. |
+| Upload fails with `request entity too large` | The image is over `MAX_UPLOAD_MB` (default 2 MB). |
 | First request after idle takes ~30 s | Expected on Render's free plan: the service sleeps after 15 minutes of inactivity. |
-| Seeded images are missing | The 14 sample listings have no photos by design; uploads start with the first listing a user creates. |
+| Seeded images are missing | The 14 sample listings have no photos by design; photos start with the first upload. |
+
+## Why photos live in the database
+
+Render's filesystem is ephemeral — anything written to `public/uploads` is gone
+after the next deploy. Storing the image bytes in `item_images` keeps them
+attached to the listing wherever it runs, at the cost of a slightly larger
+database. The upload is capped at 2 MB per image, and photos are served from
+`GET /api/images/:id` with a one-year immutable cache header.
+
+If the project ever outgrows that, the swap is contained in
+`src/services/images.js`: replace it with an S3/Supabase Storage uploader and the
+rest of the app is unchanged.
 
 ## Production checklist
 
 - [ ] `NODE_ENV=production` and a random `JWT_SECRET` (never the example value)
 - [ ] `DATABASE_URL` uses the pooler and the password is URL-encoded
-- [ ] `item-images` bucket exists and is public
 - [ ] `.env` is **not** committed (it is in `.gitignore`)
 - [ ] `/api/health/db` returns `database: up`
 - [ ] Seed data loaded, admin login works
+- [ ] One listing with a photo posted and displaying correctly

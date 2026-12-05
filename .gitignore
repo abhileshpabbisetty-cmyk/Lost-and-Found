@@ -7,10 +7,6 @@ package-lock.json.bak
 .env.local
 .env.*.local
 
-# uploaded user images (keep the folder, ignore the files)
-public/uploads/*
-!public/uploads/.gitkeep
-
 # logs
 logs/
 *.log

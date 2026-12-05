@@ -75,6 +75,25 @@ create index if not exists claims_item_idx on claims (item_id);
 create index if not exists claims_claimant_idx on claims (claimant_id);
 create index if not exists claims_status_idx on claims (status);
 
+
+-- ---------------------------------------------------------------------------
+-- item_images  (photos are stored in the database, not on disk)
+--
+-- A deployed container's filesystem is wiped on every redeploy, so keeping
+-- uploads in Postgres is what makes them survive. The blob lives in its own
+-- table so listing queries never drag image bytes along with them.
+-- ---------------------------------------------------------------------------
+create table if not exists item_images (
+  id         uuid primary key default gen_random_uuid(),
+  item_id    uuid references items (id) on delete cascade,
+  mime_type  text not null check (mime_type in ('image/jpeg', 'image/png', 'image/webp', 'image/gif')),
+  byte_size  integer not null check (byte_size > 0 and byte_size <= 5242880),
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists item_images_item_idx on item_images (item_id);
+
 -- ---------------------------------------------------------------------------
 -- Convenience view used by the (Phase 2) admin dashboard.
 -- ---------------------------------------------------------------------------

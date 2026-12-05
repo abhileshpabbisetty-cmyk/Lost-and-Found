@@ -36,7 +36,7 @@ Built for the **Web Technology and Internet Programming** individual project
 | Backend | Node.js 18+ and Express.js, layered as routes → controllers → repositories |
 | Database | Supabase PostgreSQL, accessed with the `pg` driver and plain SQL |
 | Authentication | JSON Web Tokens (Bearer) with bcrypt password hashing |
-| Image storage | Supabase Storage bucket (falls back to `public/uploads` locally) |
+| Image storage | PostgreSQL `item_images` table (`bytea`) — no bucket, survives redeploys |
 | API testing | Postman collection with assertions, plus an automated test suite |
 | Hosting | Render (blueprint included: `render.yaml`) |
 | Version control | Git and GitHub |
@@ -56,11 +56,13 @@ campus-lost-and-found/
 │   ├── db/schema.sql            # tables, indexes, constraints and the item_stats view
 │   ├── repositories/            # every SQL statement lives here
 │   │   ├── userRepository.js
-│   │   └── itemRepository.js
+│   │   ├── itemRepository.js
+│   │   └── imageRepository.js
 │   ├── controllers/             # request handling, validation, HTTP status codes
 │   │   ├── authController.js
-│   │   └── itemController.js
-│   ├── services/storage.js      # Supabase Storage upload/delete (local disk fallback)
+│   │   ├── itemController.js
+│   │   └── imageController.js
+│   ├── services/images.js       # stores and deletes item photos in PostgreSQL
 │   ├── middleware/              # auth guards, image upload, error translation
 │   ├── routes/                  # auth, items, meta, health
 │   ├── utils/                   # ApiError, asyncHandler, validators
@@ -80,7 +82,7 @@ campus-lost-and-found/
 │       └── pages/               # one module per page
 ├── scripts/
 │   ├── db-init.js               # applies src/db/schema.sql
-│   ├── api-test.js              # 63 end-to-end API checks against in-memory Postgres
+│   ├── api-test.js              # 76 end-to-end API checks against in-memory Postgres
 │   └── smoke-test.js            # 23 route, validation and security checks
 ├── postman/                     # Postman collection with assertions
 └── docs/
@@ -136,15 +138,8 @@ Open <http://localhost:5000>. Check the database link with
 | `NODE_ENV` | no | `development` or `production` |
 | `DB_SSL` | no | Force TLS on/off; auto-detected from the host |
 | `JWT_EXPIRES_IN` | no | Token lifetime, default `7d` |
-| `SUPABASE_URL` | for uploads | Project URL, e.g. `https://xyz.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | for uploads | **Secret.** Server-side only, never in the browser |
-| `SUPABASE_STORAGE_BUCKET` | no | Bucket name, default `item-images` |
 | `CORS_ORIGIN` | no | Comma-separated allowed browser origins |
 | `MAX_UPLOAD_MB` | no | Maximum image size, default `2` |
-
-If `SUPABASE_URL` and the service role key are absent, uploads are written to
-`public/uploads` instead — fine for local work, not for Render, where the
-filesystem is wiped on every deploy.
 
 ## 5. Deploy
 
@@ -153,12 +148,12 @@ Full walkthrough: **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
 Short version:
 
 1. Create a Supabase project, run `src/db/schema.sql` in the SQL editor.
-2. Create a **public** Storage bucket named `item-images`.
-3. On Render, choose **New + → Blueprint** and pick this repository; `render.yaml`
-   defines the service and asks for the four secrets (`DATABASE_URL`,
-   `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
-4. Run `npm run seed` once against the production database.
-5. Confirm `/api/health/db` reports `database: up`.
+2. On Render, choose **New + → Blueprint** and pick this repository; `render.yaml`
+   defines the service and asks for the two secrets (`DATABASE_URL`, `JWT_SECRET`).
+3. Run `npm run seed` once against the production database.
+4. Confirm `/api/health/db` reports `database: up`.
+
+Item photos need no extra service: they are stored in the database.
 
 ## 6. API reference
 
@@ -189,6 +184,7 @@ Base URL: `https://<your-app>.onrender.com/api`
 | GET | `/items` | Public | Paginated list with search, filters and sorting |
 | GET | `/items/mine` | Private | The caller's own listings |
 | GET | `/items/:id` | Public | One listing, increments its view count |
+| GET | `/images/:id` | Public | The photo stored for a listing |
 | POST | `/items` | Private | Create a listing (JSON or multipart with `image`) |
 | PATCH | `/items/:id` | Owner or admin | Update fields |
 | DELETE | `/items/:id` | Owner or admin | Delete the listing and its image |
@@ -247,6 +243,12 @@ Three tables, defined in [`src/db/schema.sql`](src/db/schema.sql):
 Indexes on `(type, status, created_at desc)`, `category`, `location`, `owner_id` and
 `date_lost_or_found`.
 
+**`item_images`** — `id`, `item_id` → items (cascade delete), `mime_type`, `byte_size`,
+`data` (`bytea`), timestamps. Photos live here rather than on disk, because a deployed
+container's filesystem is wiped on every redeploy. The blob sits in its own table so listing
+queries never drag image bytes along with them; uploads are capped at 2 MB and served from
+`GET /api/images/:id` with a one-year immutable cache header.
+
 **`claims`** — `id`, `item_id`, `claimant_id`, `message`, `proof`, `status`
 (`pending` / `approved` / `rejected`), reviewer fields, timestamps, with a unique constraint on
 `(item_id, claimant_id)` so one person cannot claim the same item twice. The workflow ships in Phase 2.
@@ -273,16 +275,15 @@ exposed in the browse page's "Sort by" dropdown.
 - Owner-or-admin authorization on update and delete; the admin role cannot be self-assigned through registration.
 - Rate limiting on `/api/auth/*` (30 requests per 15 minutes per IP).
 - Every SQL statement is parameterised (`$1`, `$2`, …); sort and filter values are whitelisted, so there is no string concatenation of user input anywhere.
-- Uploads restricted to JPEG/PNG/WEBP/GIF, capped at 2 MB, renamed with a random name and a checked extension, and stored outside the app directory.
+- Uploads restricted to JPEG/PNG/WEBP/GIF and capped at 2 MB; the content type is checked on upload, re-checked by a database constraint, and the bytes are stored with a generated id rather than a user-supplied filename.
 - Helmet security headers with an explicit Content-Security-Policy (no inline scripts or styles).
 - Login failures return one generic message, so the endpoint cannot be used to enumerate accounts.
 - Central error handler: database error codes are translated to safe messages and stack traces never reach production responses.
-- The Supabase service role key lives only in server-side environment variables.
 
 ## 10. Testing
 
 ```bash
-npm run test:api   # 63 end-to-end API checks
+npm run test:api   # 76 end-to-end API checks
 npm run smoke      # 23 route, validation and security checks
 ```
 
@@ -290,7 +291,9 @@ npm run smoke      # 23 route, validation and security checks
 applies `src/db/schema.sql`, and runs the complete flow: registration, duplicate email, login
 success and failure, profile update, listing creation with full validation, keyword search, every
 filter, date and title sorting, pagination, view counting, owner updates, cross-user 403s, admin
-override, deletion and 404s. It needs no database server, so it also runs in CI.
+override, deletion and 404s. It also covers the photo pipeline: upload, byte-exact
+retrieval, content-type preservation, rejection of non-image files, replacement,
+and cleanup on replace and delete. It needs no database server, so it also runs in CI.
 
 `npm run smoke` checks the app without touching the database at all: every page and asset is
 served, security headers are present, validation returns 400 with field errors, malformed JSON is

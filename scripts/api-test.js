@@ -353,6 +353,70 @@ async function main() {
   check('deleting twice returns 404', removeAgain.status === 404);
 
   // ---------------------------------------------------------------------
+  // 6b. Image upload and serving
+  // ---------------------------------------------------------------------
+  section('6. Image upload and serving');
+
+  // ASCII payload on purpose: pg-mem stores bytea as text and mangles bytes
+  // above 0x7f, which would fail here for reasons that have nothing to do with
+  // the app. Real PostgreSQL stores arbitrary binary unchanged.
+  const pngBytes = Buffer.from('PNG-DATA-ASCII-FIXTURE-0123456789');
+  const uploadForm = new FormData();
+  uploadForm.append('title', 'Item with a photo');
+  uploadForm.append('description', 'This listing was created with an image attached to it.');
+  uploadForm.append('category', 'Electronics');
+  uploadForm.append('location', 'Central Library');
+  uploadForm.append('type', 'found');
+  uploadForm.append('dateLostOrFound', today);
+  uploadForm.append('image', new Blob([pngBytes], { type: 'image/png' }), 'photo.png');
+
+  const withImage = await api('POST', '/api/items', { token: studentToken, form: uploadForm });
+  check('listing with an image returns 201', withImage.status === 201, JSON.stringify(withImage.body));
+
+  const imageUrl = withImage.body?.data?.item?.imageUrl || '';
+  const imageItemId = withImage.body?.data?.item?.id;
+  check('image URL points at the image endpoint', imageUrl.startsWith('/api/images/'));
+
+  const imageRes = await fetch(base + imageUrl);
+  check('GET image returns 200', imageRes.status === 200);
+  check('image content type is preserved', imageRes.headers.get('content-type') === 'image/png');
+  const returnedBytes = Buffer.from(await imageRes.arrayBuffer());
+  check('image bytes round-trip exactly', returnedBytes.equals(pngBytes));
+
+  const badImageId = await fetch(`${base}/api/images/not-a-uuid`);
+  check('malformed image id returns 400', badImageId.status === 400);
+
+  const missingImage = await fetch(`${base}/api/images/00000000-0000-4000-8000-000000000000`);
+  check('unknown image id returns 404', missingImage.status === 404);
+
+  const badType = new FormData();
+  badType.append('title', 'Text file upload');
+  badType.append('description', 'Uploading a text file must be rejected by the file filter.');
+  badType.append('category', 'Other');
+  badType.append('location', 'Other');
+  badType.append('type', 'lost');
+  badType.append('dateLostOrFound', today);
+  badType.append('image', new Blob([Buffer.from('not an image')], { type: 'text/plain' }), 'notes.txt');
+  const rejectedType = await api('POST', '/api/items', { token: studentToken, form: badType });
+  check('non-image upload is rejected with 400', rejectedType.status === 400, `got ${rejectedType.status}`);
+
+  const replaceForm = new FormData();
+  replaceForm.append('image', new Blob([Buffer.from('SECOND-IMAGE-ASCII-FIXTURE')], { type: 'image/jpeg' }), 'new.jpg');
+  const replaced = await api('PATCH', `/api/items/${imageItemId}`, { token: studentToken, form: replaceForm });
+  check('image can be replaced', replaced.status === 200, JSON.stringify(replaced.body));
+  check('image URL changed after replacement', replaced.body?.data?.item?.imageUrl !== imageUrl);
+
+  const oldImage = await fetch(base + imageUrl);
+  check('the replaced image is deleted', oldImage.status === 404);
+
+  const newImage = await fetch(base + replaced.body.data.item.imageUrl);
+  check('the new image is served', newImage.status === 200);
+
+  await api('DELETE', `/api/items/${imageItemId}`, { token: studentToken });
+  const cascadeCheck = await fetch(base + replaced.body.data.item.imageUrl);
+  check('deleting the listing deletes its image', cascadeCheck.status === 404);
+
+  // ---------------------------------------------------------------------
   // 7. Miscellaneous
   // ---------------------------------------------------------------------
   section('6. Metadata and error handling');

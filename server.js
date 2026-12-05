@@ -16,11 +16,7 @@ async function start() {
 
   const server = app.listen(config.port, () => {
     console.log(`[server] listening on http://localhost:${config.port} (${config.nodeEnv})`);
-    console.log(
-      `[storage] item images -> ${
-        config.supabase.enabled ? `Supabase Storage bucket "${config.supabase.bucket}"` : 'local public/uploads (Supabase not configured)'
-      }`
-    );
+    console.log('[storage] item photos are stored in PostgreSQL (item_images table)');
   });
 
   const shutdown = (signal) => {

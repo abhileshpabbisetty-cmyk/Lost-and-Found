@@ -20,8 +20,6 @@ services:
         value: production
       - key: DB_SSL
         value: "true"
-      - key: SUPABASE_STORAGE_BUCKET
-        value: item-images
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: MAX_UPLOAD_MB
@@ -30,8 +28,4 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false

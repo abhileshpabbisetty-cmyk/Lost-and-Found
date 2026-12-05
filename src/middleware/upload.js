@@ -7,9 +7,9 @@ const ApiError = require('../utils/ApiError');
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 /**
- * Files are held in memory only: the buffer is handed to Supabase Storage
- * (or written to disk in local development) by services/storage.js. Nothing
- * is written to the container, which matters on Render.
+ * Files are held in memory only: the buffer goes straight into the
+ * item_images table via services/images.js. Nothing is written to the
+ * container's disk, which matters on Render, where it is wiped on redeploy.
  */
 const upload = multer({
   storage: multer.memoryStorage(),
