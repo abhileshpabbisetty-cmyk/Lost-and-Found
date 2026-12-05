@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "Campus Lost and Found Portal - API",
-    "description": "API test suite for the Campus Lost and Found Portal (Sai University Web Technology project). Runs against the Express API backed by Supabase PostgreSQL.\n\nRun the whole collection top to bottom: it creates its own users and listings, stores the ids it needs in collection variables, and cleans up after itself. Emails are generated per run, so it can be re-run without duplicate-email errors.\n\nSet only `baseUrl` before running.",
+    "description": "API test suite for the Campus Lost and Found Portal (Sai University Web Technology project). Runs against the Express API backed by Supabase PostgreSQL.\n\nNo environment is needed: baseUrl and the admin credentials are set as collection variables. Run the collection top to bottom \u2014 it creates its own users and listings, stores the ids it needs in collection variables, and cleans up after itself. Emails are generated per run, so it can be re-run without duplicate-email errors.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:5000"
+      "value": "https://campus-lost-and-found-krgp.onrender.com"
     },
     {
       "key": "token",
@@ -23,10 +23,6 @@
     },
     {
       "key": "otherItemId",
-      "value": ""
-    },
-    {
-      "key": "imageUrl",
       "value": ""
     },
     {
@@ -55,7 +51,15 @@
     },
     {
       "key": "adminPassword",
-      "value": ""
+      "value": "9MPk-XVXE6Py"
+    },
+    {
+      "key": "studentOneEmail",
+      "value": "student.one@saiuniversity.edu"
+    },
+    {
+      "key": "studentOnePassword",
+      "value": "7-gwD3YKSWU3"
     }
   ],
   "item": [
@@ -317,7 +321,7 @@
           ]
         },
         {
-          "name": "Login with a seeded account",
+          "name": "Login as a test student",
           "request": {
             "method": "POST",
             "header": [
@@ -337,10 +341,10 @@
                 "login"
               ]
             },
-            "description": "Logs in with the seeded student account (npm run seed). Not used for the token variable.",
+            "description": "Logs in as the student account created by npm run test:accounts, using the credentials in the environment. Not used for the token variable.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"abhilesh@saiuniversity.edu\",\n  \"password\": \"Student@12345\"\n}",
+              "raw": "{\n  \"email\": \"{{studentOneEmail}}\",\n  \"password\": \"{{studentOnePassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -385,7 +389,7 @@
             "description": "The message is deliberately identical for an unknown email and a wrong password.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"abhilesh@saiuniversity.edu\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\n  \"email\": \"{{studentOneEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -629,6 +633,13 @@
               "path": [
                 "api",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "charger",
+                  "disabled": false
+                }
               ]
             },
             "description": "Case-insensitive ILIKE over title, description and the exact location."
@@ -663,6 +674,13 @@
               "path": [
                 "api",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "%",
+                  "disabled": false
+                }
               ]
             },
             "description": "A '%' in the keyword must not match every listing."
@@ -693,6 +711,23 @@
               "path": [
                 "api",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "Electronics",
+                  "disabled": false
+                },
+                {
+                  "key": "type",
+                  "value": "found",
+                  "disabled": false
+                },
+                {
+                  "key": "location",
+                  "value": "Central Library",
+                  "disabled": false
+                }
               ]
             },
             "description": "Combines three filters. Unknown filter values are ignored rather than causing a 500."
@@ -728,6 +763,18 @@
               "path": [
                 "api",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "date_desc",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "5",
+                  "disabled": false
+                }
               ]
             },
             "description": "Date sorting is the custom feature: it orders by when the item was lost or found, not when it was posted."
@@ -762,6 +809,13 @@
               "path": [
                 "api",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "constructor",
+                  "disabled": false
+                }
               ]
             },
             "description": "A crafted sort key must not reach the SQL ORDER BY clause."
@@ -791,6 +845,13 @@
               "path": [
                 "api",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "not-a-date",
+                  "disabled": false
+                }
               ]
             },
             "description": "Date filters are validated before they reach PostgreSQL."
@@ -1456,7 +1517,7 @@
       ]
     },
     {
-      "name": "06 - Images and session",
+      "name": "06 - Images and errors",
       "item": [
         {
           "name": "Get an image with a malformed id (failure)",
@@ -1513,76 +1574,6 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 404', () => pm.response.to.have.status(404));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Logout invalidates the token",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/logout",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "logout"
-              ]
-            },
-            "description": "Logout bumps the account's token version, so every previously issued token stops working."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "The logged-out token is rejected (unauthorized)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "me"
-              ]
-            },
-            "description": "Proves logout actually revoked the token rather than only clearing it in the browser."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
                 ]
               }
             }
@@ -2106,6 +2097,13 @@
                 "api",
                 "admin",
                 "items"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5",
+                  "disabled": false
+                }
               ]
             },
             "description": "Every listing, including ones that are not open."
@@ -2237,6 +2235,81 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Session teardown",
+      "item": [
+        {
+          "name": "Logout invalidates the token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Logout bumps the account's token version, so every previously issued token stops working."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The logged-out token is rejected (unauthorized)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Proves logout actually revoked the token rather than only clearing it in the browser."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
                 ]
               }
             }

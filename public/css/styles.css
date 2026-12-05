@@ -56,6 +56,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+[hidden] { display: none !important; }
+
 h1, h2, h3, h4 { margin: 0 0 0.4em; line-height: 1.2; letter-spacing: -0.02em; font-weight: 700; }
 h1 { font-size: clamp(2rem, 4.2vw, 3rem); }
 h2 { font-size: clamp(1.35rem, 2.4vw, 1.75rem); }
@@ -234,7 +236,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .alert-error { background: var(--danger-soft); color: var(--danger); border-color: #f6c9c4; }
 .alert-success { background: var(--accent-soft); color: #0b6b62; border-color: #bde9e2; }
 .alert-info { background: var(--brand-soft); color: var(--brand-dark); border-color: #d5d9fb; }
-.alert[hidden] { display: none; }
 
 .toast-host { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 10px; z-index: 100; }
 .toast {
